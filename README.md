@@ -86,7 +86,7 @@ Open the demo and you'll find:
 Requires Node 20+.
 
 ```bash
-git clone https://github.com/PeterTippett/instructor-bonus-builder
+git clone https://github.com/kulaforbusiness/instructor-bonus-builder
 cd instructor-bonus-builder
 npm install
 npm test                          # 34 tests: the engine's hand-checked + golden-master proofs

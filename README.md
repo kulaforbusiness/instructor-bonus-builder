@@ -105,12 +105,16 @@ plane that already normalises GymMaster / Mindbody / Wix etc. into one schema, s
 never call those systems directly. In the app:
 
 1. Switch the data source to **Live (Kula)**.
-2. Paste your **MCP endpoint** and **bearer token** (stored only in your browser) and
-   **Save & connect** — afterwards it collapses to a "Connected" chip with a *Configure*
-   button.
-3. It auto-loads your **locations**; **All locations** is the default (each studio is
+2. **Get your endpoint + token from the Kula console.** In **kula-org-admin** open
+   **Settings → Integrations → MCP Tokens** and create a token — pick a scope
+   (`operations` or `admin` is right for this app; avoid `full` unless you need raw PII).
+   The console shows the **token** and its **endpoint URL** together. Treat the token like
+   a database password.
+3. Paste both into the app and **Save & connect** (stored only in your browser) — it then
+   collapses to a "Connected" chip with a *Configure* button.
+4. It auto-loads your **locations**; **All locations** is the default (each studio is
    computed separately with its own pool), or pick one.
-4. Pick a month and **Load**.
+5. Pick a month and **Load**.
 
 What the connector needs to provide (via its `execute_query` tool): delivered classes
 with instructor + capacity + start time, attendance per member, and member return

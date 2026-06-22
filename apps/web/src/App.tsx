@@ -375,11 +375,19 @@ function SourceCard(props: {
 
       {settings.dataSource === "live" && (!configured || editing) && (
         <>
+          <div className="conn-help">
+            <strong>Where do I get these?</strong> In your Kula console (<b>kula-org-admin</b>), open{" "}
+            <b>Settings → Integrations → MCP&nbsp;Tokens</b> and create a token — pick scope <code>operations</code> or{" "}
+            <code>admin</code>. The console shows the token and its <b>endpoint URL</b>; paste both below.{" "}
+            <a href="https://docs.kula.digital" target="_blank" rel="noreferrer">
+              Developer guide ↗
+            </a>
+          </div>
           <div className="field">
             <label>MCP endpoint</label>
             <input
               className="input"
-              placeholder="https://intel.kula.digital/mcp"
+              placeholder="https://mcp-dev.kulaos.com/mcp"
               value={settings.connection.endpoint}
               onChange={(e) => update({ connection: { ...settings.connection, endpoint: e.target.value } })}
             />

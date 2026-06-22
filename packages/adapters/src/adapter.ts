@@ -1,0 +1,41 @@
+// The backend seam. Implement BonusDataAdapter for a new gym system (GymMaster
+// via Kula Intelligence, MBO, Wix, a CSV, your own DB) and the engine math is
+// unchanged. The adapter's only job is to return the engine's raw inputs for a
+// studio + period.
+
+import type { ClassRow, AttendanceRow } from "@core24/bonus-engine";
+
+export interface FetchInputsOptions {
+  /** Studio / location identifier (source_external_id for the Kula adapter). */
+  locationId: string;
+  /** Scored period P (ISO timestamps; end exclusive). */
+  periodStart: string;
+  periodEndExclusive: string;
+  /** Next period P+1, used for business-level retention (ISO; end exclusive). */
+  nextPeriodStart: string;
+  nextPeriodEndExclusive: string;
+}
+
+/** Exactly the raw inputs computeBonus() needs (baseline defaults to P). */
+export interface EngineInputData {
+  classes: ClassRow[];
+  attendance: AttendanceRow[];
+  returnedMemberIds: string[];
+}
+
+export interface BonusDataAdapter {
+  fetchInputs(opts: FetchInputsOptions): Promise<EngineInputData>;
+}
+
+/** First-of-month helpers for "give me month YYYY-MM" → P and P+1 ranges. */
+export function monthRange(year: number, month1to12: number): { start: string; endExclusive: string } {
+  const start = `${year}-${pad(month1to12)}-01T00:00:00`;
+  const ny = month1to12 === 12 ? year + 1 : year;
+  const nm = month1to12 === 12 ? 1 : month1to12 + 1;
+  const endExclusive = `${ny}-${pad(nm)}-01T00:00:00`;
+  return { start, endExclusive };
+}
+
+function pad(n: number): string {
+  return String(n).padStart(2, "0");
+}

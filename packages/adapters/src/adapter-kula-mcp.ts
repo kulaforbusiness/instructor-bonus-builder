@@ -1,0 +1,106 @@
+// Kula Intelligence adapter — fetches engine inputs by running the three SQL
+// queries through the MCP `execute_query` tool. Transport-agnostic: you inject
+// an `executeQuery` function, so the same adapter works from the browser (POST
+// to /mcp), from a server, or from a test stub.
+
+import type { ClassRow, AttendanceRow } from "@core24/bonus-engine";
+import type { BonusDataAdapter, FetchInputsOptions, EngineInputData } from "./adapter.js";
+import { classesSql, attendanceSql, returnedSql, locationsSql } from "./sql.js";
+
+/** Runs a read-only SELECT/WITH and returns rows as plain objects. */
+export type ExecuteQuery = (sql: string) => Promise<Record<string, unknown>[]>;
+
+export interface LocationRow {
+  source: string;
+  sourceExternalId: string;
+  name: string;
+}
+
+/** List studio locations for the picker. */
+export async function fetchKulaLocations(executeQuery: ExecuteQuery): Promise<LocationRow[]> {
+  const rows = await executeQuery(locationsSql());
+  return rows.map((r) => ({
+    source: String(r.source ?? ""),
+    sourceExternalId: String(r.source_external_id ?? ""),
+    name: String(r.name ?? r.source_external_id ?? ""),
+  }));
+}
+
+interface RawClass {
+  class_session_id: string;
+  instructor_staff_id: string;
+  instructor_name: string;
+  location_id: string;
+  class_template_id: string | null;
+  class_name: string | null;
+  capacity: number | null;
+  weekday: number;
+  hour: number;
+}
+
+// Kula's execute_query hard-caps every call at 500 rows (no argument lifts it),
+// so studios with more classes/attendances than that must be paged via OFFSET.
+// orderBy must be a stable, unique key so pages neither overlap nor skip.
+const PAGE_SIZE = 500;
+
+async function fetchAllPaged(
+  executeQuery: ExecuteQuery,
+  baseSql: string,
+  orderBy: string,
+): Promise<Record<string, unknown>[]> {
+  const all: Record<string, unknown>[] = [];
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const page = await executeQuery(`${baseSql}\nORDER BY ${orderBy}\nLIMIT ${PAGE_SIZE} OFFSET ${offset}`);
+    all.push(...page);
+    if (page.length < PAGE_SIZE) break;
+  }
+  return all;
+}
+
+export function createKulaMcpAdapter(executeQuery: ExecuteQuery): BonusDataAdapter {
+  return {
+    async fetchInputs(opts: FetchInputsOptions): Promise<EngineInputData> {
+      const pRange = { locationId: opts.locationId, start: opts.periodStart, endExclusive: opts.periodEndExclusive };
+      const nRange = {
+        locationId: opts.locationId,
+        start: opts.nextPeriodStart,
+        endExclusive: opts.nextPeriodEndExclusive,
+      };
+
+      // Each query is paged (500-row cap). Order by a unique key per query:
+      // class/attendance rows by their own source_external_id; returned members
+      // by member_id (the DISTINCT column). Run serially (not Promise.all) to keep
+      // the request burst low — the MCP rate-limits a token under heavy paging.
+      const rawClasses = await fetchAllPaged(executeQuery, classesSql(pRange), "cs.source_external_id");
+      const rawAtt = await fetchAllPaged(executeQuery, attendanceSql(pRange), "a.source_external_id");
+      const rawReturned = await fetchAllPaged(executeQuery, returnedSql(nRange), "a.member_id");
+
+      const attendance: AttendanceRow[] = rawAtt.map((r) => ({
+        memberId: String(r.member_id),
+        classSessionId: String(r.class_session_id),
+      }));
+
+      // Derive attended counts per class from the attendance rows (single source
+      // of truth; classes with no attendance correctly land at 0).
+      const attendedByClass = new Map<string, number>();
+      for (const a of attendance) attendedByClass.set(a.classSessionId, (attendedByClass.get(a.classSessionId) ?? 0) + 1);
+
+      const classes: ClassRow[] = (rawClasses as unknown as RawClass[]).map((c) => ({
+        classSessionId: String(c.class_session_id),
+        instructorStaffId: String(c.instructor_staff_id),
+        instructorName: c.instructor_name ?? String(c.instructor_staff_id),
+        locationId: String(c.location_id),
+        weekday: Number(c.weekday),
+        hour: Number(c.hour),
+        classTemplateId: c.class_template_id ?? null,
+        className: c.class_name ?? null,
+        capacity: c.capacity === null || c.capacity === undefined ? null : Number(c.capacity),
+        attendedCount: attendedByClass.get(String(c.class_session_id)) ?? 0,
+      }));
+
+      const returnedMemberIds = rawReturned.map((r) => String(r.member_id));
+
+      return { classes, attendance, returnedMemberIds };
+    },
+  };
+}

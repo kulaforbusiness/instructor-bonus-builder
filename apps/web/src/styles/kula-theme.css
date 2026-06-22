@@ -1,0 +1,156 @@
+/*
+ * Kula "Bright" theme — THE swappable layer.
+ *
+ * To re-skin the whole app for another brand, replace this one file: change the
+ * palette, the two font families in the @import, and the semantic aliases. No
+ * component edits required. See _theme.example.css for a neutral starting point.
+ *
+ * Tokens distilled from kula-web/_ds/kula-bright-design-system and the
+ * battle-tested kula-intelligence/packages/kula-ui theme.
+ */
+
+@import url("https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Hanken+Grotesk:ital,wght@0,300..800;1,400..600&family=JetBrains+Mono:wght@400;500;600&display=swap");
+
+:root {
+  /* --- raw colour scales --- */
+  --sand-50: #fcfaf5;
+  --sand-100: #f7f1e7;
+  --sand-200: #eee5d5;
+  --sand-300: #e1d3bc;
+  --sand-400: #cbb897;
+  --sand-500: #ae9a74;
+  --sand-600: #8a7857;
+  --sand-700: #685a42;
+  --sand-800: #463d2e;
+  --sand-900: #2b251c;
+
+  --lagoon-50: #e7f7f4;
+  --lagoon-100: #c7ece6;
+  --lagoon-200: #97ddd3;
+  --lagoon-300: #5fc8bb;
+  --lagoon-400: #34aea1;
+  --lagoon-500: #199386;
+  --lagoon-600: #11786d;
+  --lagoon-700: #0e5f57;
+  --lagoon-800: #0c4943;
+
+  --sky-300: #8ebad3;
+  --sky-400: #649cbc;
+  --sky-500: #467e9f;
+
+  --sun-300: #efc274;
+  --sun-400: #e3a249;
+  --sun-500: #c9842f;
+
+  --coral-100: #f8e2d9;
+  --coral-400: #cc7355;
+  --coral-500: #b0573b;
+
+  /* --- semantic aliases (the layer components read) --- */
+  --surface-page: var(--sand-50);
+  --surface-raised: #ffffff;
+  --surface-sunk: var(--sand-100);
+  --surface-inset: var(--sand-200);
+
+  --text-strong: var(--sand-900);
+  --text-body: var(--sand-800);
+  --text-muted: var(--sand-600);
+  --text-soft: var(--sand-500);
+
+  --brand: var(--lagoon-500);
+  --brand-hover: var(--lagoon-600);
+  --brand-press: var(--lagoon-700);
+  --brand-soft: var(--lagoon-50);
+
+  --success: var(--lagoon-500);
+  --warning: var(--sun-400);
+  --danger: var(--coral-500);
+  --info: var(--sky-400);
+
+  --border: var(--sand-300);
+  --border-soft: var(--sand-200);
+
+  /* --- typography --- */
+  --font-display: "Instrument Serif", Georgia, serif;
+  --font-sans: "Hanken Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --fs-display: clamp(2.25rem, 2.5vw + 1rem, 3rem);
+  --fs-h1: 2.125rem;
+  --fs-h2: 1.625rem;
+  --fs-h3: 1.3125rem;
+  --fs-body: 1rem;
+  --fs-body-sm: 0.9375rem;
+  --fs-caption: 0.8125rem;
+  --fs-micro: 0.6875rem;
+
+  /* --- spacing (8px grid) --- */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 2.5rem;
+  --space-8: 3rem;
+
+  /* --- radii (pebble-smooth) --- */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  /* --- shadows (warm, sand-tinted) --- */
+  --shadow-sm: 0 1px 3px rgba(75, 61, 46, 0.07), 0 1px 2px rgba(75, 61, 46, 0.05);
+  --shadow-md: 0 6px 16px -4px rgba(75, 61, 46, 0.12), 0 2px 6px -2px rgba(75, 61, 46, 0.08);
+  --shadow-lg: 0 18px 40px -12px rgba(58, 48, 36, 0.18), 0 6px 14px -6px rgba(75, 61, 46, 0.1);
+
+  --container-max: 1240px;
+}
+
+/* base element styling so the app inherits the brand without any UI framework */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--surface-page);
+  color: var(--text-body);
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  color: var(--text-strong);
+  font-weight: 600;
+  line-height: 1.18;
+  margin: 0;
+}
+
+h1 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: var(--fs-display);
+  letter-spacing: -0.01em;
+}
+
+/* monospace for money / times / ids — a Kula brand cue */
+.mono,
+td.num,
+.tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  color: var(--text-soft);
+}

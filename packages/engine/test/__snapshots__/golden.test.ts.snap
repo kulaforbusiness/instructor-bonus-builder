@@ -1,0 +1,73 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`engine — golden master (normalisation on) > matches the committed golden snapshot 1`] = `
+{
+  "paramsHash": "d0acd121932629c1",
+  "pool": 5000,
+  "rows": [
+    {
+      "aboveBaseline": true,
+      "baselineTier": "exact_slot",
+      "bonus": 2511.07,
+      "capacityPct": 95,
+      "classes": 3,
+      "drawAboveSlot": 16.5,
+      "flags": [],
+      "id": "cara",
+      "retentionPct": 70,
+      "score": 1.3103,
+    },
+    {
+      "aboveBaseline": true,
+      "baselineTier": "exact_slot",
+      "bonus": 2488.93,
+      "capacityPct": 85,
+      "classes": 3,
+      "drawAboveSlot": 19.33,
+      "flags": [],
+      "id": "alison",
+      "retentionPct": 88.89,
+      "score": 1.3076,
+    },
+    {
+      "aboveBaseline": false,
+      "baselineTier": "exact_slot",
+      "bonus": 0,
+      "capacityPct": 50,
+      "classes": 3,
+      "drawAboveSlot": -1.67,
+      "flags": [],
+      "id": "ben",
+      "retentionPct": 45.45,
+      "score": 0.7031,
+    },
+    {
+      "aboveBaseline": false,
+      "baselineTier": "exact_slot",
+      "bonus": 0,
+      "capacityPct": 40,
+      "classes": 3,
+      "drawAboveSlot": -16.5,
+      "flags": [],
+      "id": "dan",
+      "retentionPct": 22.22,
+      "score": 0.4597,
+    },
+    {
+      "aboveBaseline": false,
+      "baselineTier": "exact_slot",
+      "bonus": 0,
+      "capacityPct": 25,
+      "classes": 3,
+      "drawAboveSlot": -17.67,
+      "flags": [
+        "no_population_data",
+        "capacity_only_fallback",
+      ],
+      "id": "finn",
+      "retentionPct": null,
+      "score": 0.4396,
+    },
+  ],
+}
+`;

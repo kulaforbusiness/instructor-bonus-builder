@@ -1,0 +1,16 @@
+{
+  "name": "instructor-bonus-builder",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Open-source instructor bonus allocation: a deterministic, auditable engine that splits a fixed pool across instructors on retention + slot-standardised capacity.",
+  "license": "Apache-2.0",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present"
+  }
+}

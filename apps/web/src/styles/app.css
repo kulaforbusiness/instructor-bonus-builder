@@ -267,6 +267,25 @@ table.alloc td.bonus {
   color: var(--text-strong);
 }
 
+/* sortable column headers */
+.th-sort {
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.th-sort:hover,
+.th-sort.active {
+  color: var(--brand-press);
+}
+
 .badge {
   display: inline-block;
   padding: 2px 8px;

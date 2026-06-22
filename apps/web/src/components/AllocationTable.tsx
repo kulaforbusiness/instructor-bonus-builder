@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { BonusResult, BonusResultRow } from "@bonus-builder/engine";
 import { explainRow, FIELD_GLOSSARY } from "@bonus-builder/engine";
 import type { StaffAnalysis } from "../lib/staff.js";
@@ -7,6 +7,21 @@ import { money, pct, num, signed, monthLabel } from "../lib/format.js";
 import { downloadCsv } from "../lib/csvExport.js";
 
 type StaffLoader = (staffId: string) => Promise<StaffAnalysis | null>;
+
+type SortKey = "instructor" | "classes" | "attend" | "fill" | "retention" | "draw" | "score" | "bonus";
+
+// Column definitions drive both the sortable headers and their sort accessors.
+// (Body cells keep their bespoke formatting in <Row>.)
+const COLUMNS: { key: SortKey; label: string; help: string; num: boolean; get: (r: BonusResultRow) => number | string | null }[] = [
+  { key: "instructor", label: "Instructor", help: "The teacher being scored — studio-level, across all their classes this month.", num: false, get: (r) => r.instructorName },
+  { key: "classes", label: "Classes", help: FIELD_GLOSSARY.classes, num: true, get: (r) => r.classes },
+  { key: "attend", label: "Attend.", help: "Total attendances across their classes this month. Hover a cell for the per-class average.", num: true, get: (r) => r.totalAttendances },
+  { key: "fill", label: "Fill", help: FIELD_GLOSSARY.capacityPct, num: true, get: (r) => r.capacityPct },
+  { key: "retention", label: "Retention", help: FIELD_GLOSSARY.retentionPct, num: true, get: (r) => r.retentionPct },
+  { key: "draw", label: "Draw vs slot", help: FIELD_GLOSSARY.drawAboveSlot, num: true, get: (r) => r.drawAboveSlot },
+  { key: "score", label: "Score", help: FIELD_GLOSSARY.score, num: true, get: (r) => r.score },
+  { key: "bonus", label: "Bonus", help: FIELD_GLOSSARY.bonusDollars, num: true, get: (r) => r.bonusDollars },
+];
 
 export function AllocationTable({
   result,
@@ -18,6 +33,26 @@ export function AllocationTable({
   loadStaffAnalysis?: StaffLoader;
 }) {
   const [open, setOpen] = useState<string | null>(null);
+  const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" } | null>(null);
+
+  const toggleSort = (key: SortKey) =>
+    setSort((s) => (s?.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "instructor" ? "asc" : "desc" }));
+
+  const sortedRows = useMemo(() => {
+    if (!sort) return result.rows; // default = engine order (bonus desc)
+    const col = COLUMNS.find((c) => c.key === sort.key);
+    if (!col) return result.rows;
+    const dir = sort.dir === "asc" ? 1 : -1;
+    return [...result.rows].sort((a, b) => {
+      const av = col.get(a);
+      const bv = col.get(b);
+      if (av === null && bv === null) return 0;
+      if (av === null) return 1; // nulls always last
+      if (bv === null) return -1;
+      if (typeof av === "string" || typeof bv === "string") return String(av).localeCompare(String(bv)) * dir;
+      return ((av as number) - (bv as number)) * dir;
+    });
+  }, [result.rows, sort]);
 
   return (
     <div className="card">
@@ -48,35 +83,29 @@ export function AllocationTable({
       <table className="alloc">
         <thead>
           <tr>
-            <th>
-              Instructor <Help text="The teacher being scored — studio-level, across all their classes this month." />
-            </th>
-            <th className="num">
-              Classes <Help text={FIELD_GLOSSARY.classes} />
-            </th>
-            <th className="num">
-              Attend. <Help text="Total attendances (bums-on-seats) across their classes this month. Hover a cell for the per-class average." />
-            </th>
-            <th className="num">
-              Fill <Help text={FIELD_GLOSSARY.capacityPct} />
-            </th>
-            <th className="num">
-              Retention <Help text={FIELD_GLOSSARY.retentionPct} />
-            </th>
-            <th className="num">
-              Draw vs slot <Help text={FIELD_GLOSSARY.drawAboveSlot} />
-            </th>
-            <th className="num">
-              Score <Help text={FIELD_GLOSSARY.score} />
-            </th>
-            <th className="num">
-              Bonus <Help text={FIELD_GLOSSARY.bonusDollars} />
-            </th>
+            {COLUMNS.map((c) => (
+              <th
+                key={c.key}
+                className={c.num ? "num" : undefined}
+                aria-sort={sort?.key === c.key ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+              >
+                <button
+                  type="button"
+                  className={`th-sort${sort?.key === c.key ? " active" : ""}`}
+                  onClick={() => toggleSort(c.key)}
+                  title={`Sort by ${c.label}`}
+                >
+                  {c.label}
+                  {sort?.key === c.key ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}
+                </button>{" "}
+                <Help text={c.help} />
+              </th>
+            ))}
             <th />
           </tr>
         </thead>
         <tbody>
-          {result.rows.map((r) => (
+          {sortedRows.map((r) => (
             <Row
               key={r.instructorStaffId}
               r={r}

@@ -2,7 +2,7 @@
 // present, otherwise from the MCP (and is then cached). This is what makes the
 // multi-month compare cheap and lets the report reopen without re-fetching.
 
-import { createKulaMcpAdapter, monthRange, type EngineInputData } from "@core24/bonus-adapters";
+import { createKulaMcpAdapter, monthRange, type EngineInputData } from "@bonus-builder/adapters";
 import { createMcpExecuteQuery } from "./mcp.js";
 import { parseMonth, nextMonth } from "./format.js";
 import { getSnapshot, saveSnapshot, type Connection } from "./store.js";

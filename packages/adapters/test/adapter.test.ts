@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeBonus } from "@core24/bonus-engine";
+import { computeBonus } from "@bonus-builder/engine";
 import { createKulaMcpAdapter, createCsvAdapter, monthRange, classesSql, returnedSql } from "../src/index.js";
 import type { ExecuteQuery } from "../src/index.js";
 
@@ -15,7 +15,7 @@ const stub: ExecuteQuery = async (sql) => {
         class_session_id: "cA",
         instructor_staff_id: "alison",
         instructor_name: "Alison",
-        location_id: "core24",
+        location_id: "studio",
         class_template_id: "spin-am",
         class_name: "Spin",
         capacity: 10,
@@ -26,7 +26,7 @@ const stub: ExecuteQuery = async (sql) => {
         class_session_id: "cB",
         instructor_staff_id: "ben",
         instructor_name: "Ben",
-        location_id: "core24",
+        location_id: "studio",
         class_template_id: "spin-am",
         class_name: "Spin",
         capacity: 10,
@@ -49,7 +49,7 @@ describe("kula-mcp adapter", () => {
     const p = monthRange(2026, 5);
     const n = monthRange(2026, 6);
     const data = await adapter.fetchInputs({
-      locationId: "core24",
+      locationId: "studio",
       periodStart: p.start,
       periodEndExclusive: p.endExclusive,
       nextPeriodStart: n.start,
@@ -85,14 +85,14 @@ describe("csv adapter", () => {
     const adapter = createCsvAdapter({
       sessionsCsv: [
         "class_session_id,instructor_staff_id,instructor_name,location_id,weekday,hour,capacity,class_template_id,class_name",
-        "cA,alison,Alison,core24,1,6,10,spin-am,Spin",
-        "cB,ben,Ben,core24,1,6,10,spin-am,Spin",
+        "cA,alison,Alison,studio,1,6,10,spin-am,Spin",
+        "cB,ben,Ben,studio,1,6,10,spin-am,Spin",
       ].join("\n"),
       attendanceCsv: ["member_id,class_session_id", "m1,cA", "m2,cA", "m3,cB"].join("\n"),
       returnedCsv: ["member_id", "m1", "m2"].join("\n"),
     });
     const data = await adapter.fetchInputs({
-      locationId: "core24",
+      locationId: "studio",
       periodStart: "",
       periodEndExclusive: "",
       nextPeriodStart: "",

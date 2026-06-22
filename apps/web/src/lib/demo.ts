@@ -3,8 +3,8 @@
 // slots, over several months, with varied fill and retention. No randomness —
 // the same month always produces the same data.
 
-import type { EngineInputData } from "@core24/bonus-adapters";
-import type { ClassRow, AttendanceRow } from "@core24/bonus-engine";
+import type { EngineInputData } from "@bonus-builder/adapters";
+import type { ClassRow, AttendanceRow } from "@bonus-builder/engine";
 
 interface InstructorDef {
   id: string;
@@ -59,7 +59,7 @@ export function demoInput(month: string): EngineInputData {
         classSessionId: id,
         instructorStaffId: inst.id,
         instructorName: inst.name,
-        locationId: "core24",
+        locationId: "studio",
         weekday: slot.weekday,
         hour: slot.hour,
         classTemplateId: slot.template,

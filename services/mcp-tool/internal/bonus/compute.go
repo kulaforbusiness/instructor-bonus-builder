@@ -2,7 +2,7 @@ package bonus
 
 import "errors"
 
-// The Go input/output types mirror @core24/bonus-engine. The Compute port (the
+// The Go input/output types mirror @bonus-builder/engine. The Compute port (the
 // remaining work) must produce output byte-identical to the TS engine on the
 // shared golden fixtures — see the parity contract in README.md.
 

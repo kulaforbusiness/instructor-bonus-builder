@@ -4,7 +4,7 @@
 // deployment. This issues a JSON-RPC 2.0 `tools/call` for `execute_query` with a
 // bearer token and parses common result shapes. Adjust to your transport.
 
-import type { ExecuteQuery } from "@core24/bonus-adapters";
+import type { ExecuteQuery } from "@bonus-builder/adapters";
 
 export interface McpConfig {
   /** e.g. https://intel.kula.digital/mcp  (or a delegate /connect/<token>/mcp) */

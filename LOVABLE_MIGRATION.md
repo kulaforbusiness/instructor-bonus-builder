@@ -34,9 +34,9 @@ supabase/
 ```
 
 **Import rewrites** (the only code change to engine/adapters/components):
-- `@core24/bonus-engine` → `@/lib/engine`
-- `@core24/bonus-adapters` → `@/lib/adapters`
-- adapters' internal `@core24/bonus-engine` → `../engine`
+- `@bonus-builder/engine` → `@/lib/engine`
+- `@bonus-builder/adapters` → `@/lib/adapters`
+- adapters' internal `@bonus-builder/engine` → `../engine`
 
 Everything else compiles unchanged. The vitest tests can come along under
 `src/lib/engine/__tests__` and still run locally (`npx vitest`) to guard the math.

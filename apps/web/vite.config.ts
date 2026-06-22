@@ -7,8 +7,8 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      "@core24/bonus-engine": fileURLToPath(new URL("../../packages/engine/src/index.ts", import.meta.url)),
-      "@core24/bonus-adapters": fileURLToPath(new URL("../../packages/adapters/src/index.ts", import.meta.url)),
+      "@bonus-builder/engine": fileURLToPath(new URL("../../packages/engine/src/index.ts", import.meta.url)),
+      "@bonus-builder/adapters": fileURLToPath(new URL("../../packages/adapters/src/index.ts", import.meta.url)),
     },
   },
 });

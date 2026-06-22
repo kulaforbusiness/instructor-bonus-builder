@@ -3,7 +3,7 @@
 // unchanged. The adapter's only job is to return the engine's raw inputs for a
 // studio + period.
 
-import type { ClassRow, AttendanceRow } from "@core24/bonus-engine";
+import type { ClassRow, AttendanceRow } from "@bonus-builder/engine";
 
 export interface FetchInputsOptions {
   /** Studio / location identifier (source_external_id for the Kula adapter). */

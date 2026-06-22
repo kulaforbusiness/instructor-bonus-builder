@@ -1,4 +1,4 @@
-import type { BonusResult } from "@core24/bonus-engine";
+import type { BonusResult } from "@bonus-builder/engine";
 import { monthLabel } from "./format.js";
 
 const cell = (v: unknown): string => {

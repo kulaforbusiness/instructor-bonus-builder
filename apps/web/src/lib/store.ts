@@ -2,8 +2,8 @@
 // Everything the owner sets (pool, weights, levers, rate overrides, exclusions,
 // MCP connection, last location/month) survives a reload.
 
-import type { LeverFlags, PoolMode } from "@core24/bonus-engine";
-import type { EngineInputData } from "@core24/bonus-adapters";
+import type { LeverFlags, PoolMode } from "@bonus-builder/engine";
+import type { EngineInputData } from "@bonus-builder/adapters";
 import { kvGet, kvSet, kvKeys, kvDel } from "./db.js";
 
 export interface Connection {

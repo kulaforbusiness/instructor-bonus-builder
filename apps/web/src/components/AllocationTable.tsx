@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import type { BonusResult, BonusResultRow } from "@core24/bonus-engine";
-import { explainRow, FIELD_GLOSSARY } from "@core24/bonus-engine";
+import type { BonusResult, BonusResultRow } from "@bonus-builder/engine";
+import { explainRow, FIELD_GLOSSARY } from "@bonus-builder/engine";
 import type { StaffAnalysis } from "../lib/staff.js";
 import { Help } from "./Help.js";
 import { money, pct, num, signed, monthLabel } from "../lib/format.js";

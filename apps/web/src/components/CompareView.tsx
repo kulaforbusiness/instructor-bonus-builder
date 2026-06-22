@@ -1,4 +1,4 @@
-import type { BonusResult } from "@core24/bonus-engine";
+import type { BonusResult } from "@bonus-builder/engine";
 import { Help } from "./Help.js";
 import { money, pct, monthLabel } from "../lib/format.js";
 

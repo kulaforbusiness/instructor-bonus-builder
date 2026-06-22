@@ -33,7 +33,7 @@ const cls = (id: string, instructor: string, name: string, attended: number): Cl
   classSessionId: id,
   instructorStaffId: instructor,
   instructorName: name,
-  locationId: "core24",
+  locationId: "studio",
   weekday: 3,
   hour: 6,
   capacity: 10,

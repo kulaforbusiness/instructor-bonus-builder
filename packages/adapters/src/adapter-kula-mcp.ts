@@ -3,7 +3,7 @@
 // an `executeQuery` function, so the same adapter works from the browser (POST
 // to /mcp), from a server, or from a test stub.
 
-import type { ClassRow, AttendanceRow } from "@core24/bonus-engine";
+import type { ClassRow, AttendanceRow } from "@bonus-builder/engine";
 import type { BonusDataAdapter, FetchInputsOptions, EngineInputData } from "./adapter.js";
 import { classesSql, attendanceSql, returnedSql, locationsSql } from "./sql.js";
 

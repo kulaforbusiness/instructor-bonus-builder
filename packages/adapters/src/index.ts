@@ -1,4 +1,4 @@
-// @core24/bonus-adapters — the data seam.
+// @bonus-builder/adapters — the data seam.
 
 export type { BonusDataAdapter, FetchInputsOptions, EngineInputData } from "./adapter.js";
 export { monthRange } from "./adapter.js";

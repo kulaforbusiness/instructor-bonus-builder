@@ -1,5 +1,5 @@
 {
-  "name": "@core24/bonus-adapters",
+  "name": "@bonus-builder/adapters",
   "version": "0.1.0",
   "description": "Data adapters that feed the bonus engine. The backend seam — implement one to support a new gym system.",
   "license": "Apache-2.0",
@@ -17,7 +17,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@core24/bonus-engine": "*"
+    "@bonus-builder/engine": "*"
   },
   "devDependencies": {
     "typescript": "^5.5.4",

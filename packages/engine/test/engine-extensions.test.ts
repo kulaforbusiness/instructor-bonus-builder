@@ -4,7 +4,7 @@ import type { ClassRow, AttendanceRow, EngineInput, EngineParamsInput } from "..
 
 const cls = (over: Partial<ClassRow> & { classSessionId: string; instructorStaffId: string }): ClassRow => ({
   instructorName: over.instructorStaffId,
-  locationId: "core24",
+  locationId: "studio",
   weekday: 3,
   hour: 6,
   capacity: 10,

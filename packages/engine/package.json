@@ -1,5 +1,5 @@
 {
-  "name": "@core24/bonus-engine",
+  "name": "@bonus-builder/engine",
   "version": "0.1.0",
   "description": "Pure, deterministic, dependency-free bonus allocation engine. The single source of truth for the math.",
   "license": "Apache-2.0",

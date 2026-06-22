@@ -12,8 +12,8 @@
     "forceConsistentCasingInFileNames": true,
     "noEmit": true,
     "paths": {
-      "@core24/bonus-engine": ["../../packages/engine/src/index.ts"],
-      "@core24/bonus-adapters": ["../../packages/adapters/src/index.ts"]
+      "@bonus-builder/engine": ["../../packages/engine/src/index.ts"],
+      "@bonus-builder/adapters": ["../../packages/adapters/src/index.ts"]
     }
   },
   "include": ["src"]

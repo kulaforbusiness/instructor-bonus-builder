@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { computeBonus } from "@core24/bonus-engine";
-import type { EngineParamsInput, LeverFlags } from "@core24/bonus-engine";
-import { fetchKulaLocations, type EngineInputData, type LocationRow } from "@core24/bonus-adapters";
+import { computeBonus } from "@bonus-builder/engine";
+import type { EngineParamsInput, LeverFlags } from "@bonus-builder/engine";
+import { fetchKulaLocations, type EngineInputData, type LocationRow } from "@bonus-builder/adapters";
 import { createMcpExecuteQuery } from "./lib/mcp.js";
 import { loadStaffAnalysis, type StaffAnalysis } from "./lib/staff.js";
 import { demoInput, DEMO_MONTHS } from "./lib/demo.js";

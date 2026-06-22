@@ -1,91 +1,177 @@
 # Instructor Bonus Builder
 
-Reward the instructors who grow a studio. A fixed bonus pool is split fairly
-across teachers on two metrics — **retention** and **slot-standardised
-capacity** — with a deterministic, auditable engine that produces numbers an
-owner can trust and defend to staff.
+**A working, open-source way to split a fixed bonus pool fairly across fitness/wellness
+instructors — and a reference build showing how to do "AI-assisted operations" without
+letting an AI make up the numbers.**
 
-Open source (Apache-2.0). Built for GymMaster studios via the Kula Intelligence
-connector, but backend-agnostic: implement one adapter and any gym can use it.
-
----
-
-## The model (fixed) vs the levers (tunable)
-
-**Two metrics, studio-level, never class-level:**
-
-1. **Retention — business-level.** Of the members who attended ≥1 class with
-   instructor X this month, the share who came back to **the studio** (any class)
-   next month. Switching to another teacher still counts as retained.
-2. **Capacity (fill).** Average `attended ÷ capacity` across X's classes.
-
-Both are **standardised against a per-slot baseline** from the studio's own
-history — *"how many bodies each teacher draws above the average for that exact
-day and time"* ([the method](https://kula.digital/blog/gen-2-business-ep-01-teacher-resigned)).
-A 6am instructor is judged against other 6am classes, not 6pm prime time.
-
-A fixed pool is split **pro-rata by excess over baseline** and reconciles to the
-cent (`Σ bonus == pool`). Default blend: retention 70 / capacity 30.
-
-**Everything else is a runtime lever** — pool (changeable; fixed-$ or %-of-payroll),
-weighting, and on/off switches for each metric, the per-slot standardisation, and
-the above-baseline cut. The definitions above don't change; the knobs do. See
-[`packages/engine/README.md`](packages/engine/README.md) for the full spec.
+> Live demo: **https://instructor-bonus-builder.vercel.app** — opens on a built-in
+> sample studio, no login or data needed. Change the pool, the month, the weighting,
+> flip a lever, click **Why** on any instructor.
 
 ---
 
-## Architecture
+## What problem does this solve?
+
+A studio owner wants to reward the instructors who actually grow the business, instead
+of fielding ad-hoc pay-rise requests or paying everyone the same. But "who's a good
+instructor?" is slippery, and earlier attempts failed for one reason: an AI was asked
+to *judge* it and returned numbers nobody could trust or defend to staff.
+
+This flips that. A **deterministic, auditable engine** does the math the same way every
+time, on two simple, defensible metrics. AI is used only for the things AI is good at —
+explaining the numbers in plain English and pulling extra context — never for deciding
+who gets paid what.
+
+The result is a number an owner can put in front of a teacher and **defend line by
+line**.
+
+---
+
+## The model in one minute
+
+Each instructor is scored at **studio level** (never per-class — that's where trust
+breaks down) on **two metrics**:
+
+1. **Retention** — of the members who came to this instructor's classes this month, how
+   many came back to *the studio* (any class) next month. Coming back to a *different*
+   teacher still counts: you're rewarding "keeps members engaged", not poaching loyalty.
+2. **Capacity (fill)** — how full their classes run (attendance ÷ capacity).
+
+Both are **standardised against the studio's own history for that exact day & time**, so
+a 6am instructor is judged against other 6am classes, not against 6pm prime time. A
+score of **1.0 = exactly par for your slots; above 1.0 = beating them.**
+
+A **fixed pool** (e.g. $5,000/month) is then split **pro-rata by how far above baseline**
+each instructor scored. Below baseline → $0. The split reconciles to the cent.
 
 ```
-packages/engine     @core24/bonus-engine    PURE TS, zero deps — the math, the single source of truth
-packages/adapters   @core24/bonus-adapters  the data seam: kula-mcp, csv (implement one for a new backend)
-apps/web            @core24/bonus-web        the laptop surface: pool, month, weighting, levers, table, CSV
-services/mcp-tool   (Phase 2)               the phone surface: a Kula MCP tool + skill that calls the engine
+score = 0.70 × retention + 0.30 × capacity      (weights are adjustable)
+bonus = pool × (score − 1) ÷ Σ(score − 1)        across everyone above baseline
 ```
 
-The engine never imports an adapter; surfaces wire a concrete adapter in. The web
-app imports the TS engine directly (the math runs locally, no network hop). The
-phone/Claude tool re-implements the same arithmetic and is held to the engine's
-golden fixtures in CI, so the phone and the laptop can never disagree.
+Every number is explained in the app's **Why** panel, and every run is stamped with a
+hash so the same inputs + settings always reproduce the same result.
 
 ---
 
-## Quick start
+## What's in the app
+
+Open the demo and you'll find:
+
+- **Allocation table** — instructor · classes · attendances · fill % · retention % ·
+  *draw vs slot* (bodies above the slot average) · score · **bonus $**. Every column
+  header has a **?** that pops up an explanation.
+- **Why panel** — for each instructor, a plain-English justification ("beat their slots
+  with 67.9% retention — 1.17× the 58% typical for their timeslots — and earns $1,275.78"),
+  the audit numbers behind it, and a glossary.
+- **Scenario controls** — set the **pool** ($ or % of payroll), pick any **month**,
+  drag the **retention/capacity weighting**, and flip **levers** on/off (each metric,
+  the per-slot standardisation, the above-baseline cut, the min-classes guard) to see
+  the allocation recompute live.
+- **Compare months** — run 3–6 months side by side: who *always* earns, who *never*
+  does, and each person's total/average/impact (bonus as a share of their pay).
+- **Staff panel** — set a **per-instructor pay rate** (until rates live in your source)
+  and **exclude** anyone who isn't a real instructor (rooms, resources, managers) so
+  they can't earn a bonus or skew the baselines.
+- **Live relationship analysis** *(when connected to real data)* — the Why panel pulls
+  each instructor's member relationships (how many call them their main teacher, total
+  reach, and a benchmarked relationship-strength band like "Average · stronger than 58%
+  of teachers"). This is **context only — it never affects the bonus**.
+- **CSV export** of any allocation.
+
+---
+
+## Quick start (demo data, no backend)
+
+Requires Node 20+.
 
 ```bash
+git clone https://github.com/PeterTippett/instructor-bonus-builder
+cd instructor-bonus-builder
 npm install
-npm test                       # engine + adapters test suites
-npm run dev --workspace @core24/bonus-web   # open the laptop app (built-in demo data)
+npm test                          # 34 tests: the engine's hand-checked + golden-master proofs
+npm run dev -w @bonus-builder/web # opens the app on a built-in sample studio
 ```
 
-The web app opens on a built-in demo studio — change the pool, month, weighting,
-or flip any lever and the allocation recomputes live. Switch the data source to
-**CSV** (upload sessions/attendance/returned) or **Live (Kula)** (MCP endpoint +
-token + location id) for real data.
+The demo studio (five instructors across morning/evening/weekend slots) lets you explore
+the whole tool offline. Nothing leaves your machine.
 
 ---
 
-## Live data (Kula Intelligence)
+## Using your own data (Kula Intelligence MCP)
 
-The `kula-mcp` adapter runs three read-only queries through the MCP
-`execute_query` tool against the unified schema (`bookings.class_session`,
-`bookings.attendance`, `people.location/staff`). The queries are in
-[`packages/adapters/src/sql.ts`](packages/adapters/src/sql.ts) and double as the
-**Step-0 data-readiness probe**: run them for a real studio + month to confirm
-rows exist, `member_id` is stable across consecutive months, `capacity` is
-populated, and `location.timezone` is set, before trusting the output.
+This build reads live data through the **Kula Intelligence** MCP connector — a control
+plane that already normalises GymMaster / Mindbody / Wix etc. into one schema, so you
+never call those systems directly. In the app:
+
+1. Switch the data source to **Live (Kula)**.
+2. Paste your **MCP endpoint** and **bearer token** (stored only in your browser) and
+   **Save & connect** — afterwards it collapses to a "Connected" chip with a *Configure*
+   button.
+3. It auto-loads your **locations**; **All locations** is the default (each studio is
+   computed separately with its own pool), or pick one.
+4. Pick a month and **Load**.
+
+What the connector needs to provide (via its `execute_query` tool): delivered classes
+with instructor + capacity + start time, attendance per member, and member return
+history — i.e. the `bookings.class_session` / `bookings.attendance` / `people.*` tables.
+The exact SQL is in [`packages/adapters/src/sql.ts`](packages/adapters/src/sql.ts) and
+doubles as a data-readiness probe.
+
+Don't have Kula? Use the **CSV adapter** instead (sessions + attendance + returned-members
+CSVs) — see [`adapter-csv.ts`](packages/adapters/src/adapter-csv.ts).
 
 ---
 
-## Trust
+## How it's built
 
-The engine ships with a **hand-computed** test (reconcile the numbers on paper)
-and a **golden-master snapshot** — any number that moves forces a conscious diff.
-Validate against a real month by hand-reconciling 2–3 instructors with the owner
-before going live; that sign-off is the trust event.
+A small monorepo (npm workspaces). The golden rule: **the engine is the only place the
+math lives, and it's pure and deterministic.**
 
-## Adapting it
+```
+packages/engine     @bonus-builder/engine    Pure TypeScript, zero deps — the math + the model spec
+packages/adapters   @bonus-builder/adapters  The data seam: Kula-MCP and CSV adapters (add your own)
+apps/web            @bonus-builder/web        The web app (Vite + React, themeable)
+services/mcp-tool   (Go, scaffold)           The "phone" surface: an MCP tool + skill that CALLS the engine
+```
 
-See [`RUNBOOK.md`](RUNBOOK.md) — a copy-paste prompt and the three swap seams
-(data adapter / theme / model params) to retarget this to another gym, another
-backend, another brand, or another commission use case.
+- **The engine never does I/O and never imports an adapter.** Surfaces fetch the data
+  (via an adapter) and hand raw rows to the engine. That's why the same numbers appear
+  on every surface.
+- **Adapters are the seam for other gyms.** Implement one `BonusDataAdapter` (CSV, MBO,
+  Wix, your own DB) and the identical engine runs — see [`RUNBOOK.md`](RUNBOOK.md).
+- **The theme is one swappable file** ([`apps/web/src/styles/kula-theme.css`](apps/web/src/styles/kula-theme.css))
+  mapped onto shadcn-style CSS variables, so you can re-skin without touching components.
+- **The "phone" surface** (`services/mcp-tool`) is where an AI assistant answers "how is
+  Alison tracking this month?" — by *calling* the deterministic engine and narrating the
+  result, never by computing it. It's held to the engine's golden fixtures in CI so it
+  can never disagree with the web app.
+
+Full engine/model spec: [`packages/engine/README.md`](packages/engine/README.md).
+Adapting it to another gym, backend, brand or use case: [`RUNBOOK.md`](RUNBOOK.md).
+
+---
+
+## Why you can trust the numbers
+
+- The engine ships with a **hand-computed** test (reconcile every figure on paper) and a
+  **golden-master snapshot** — any number that moves forces a conscious, reviewable diff.
+- **No AI in the math path.** The allocation is pure arithmetic. AI only narrates and
+  fetches context, both clearly labelled as such.
+- Before going live, reconcile one real month by hand with the owner — that sign-off is
+  the trust event.
+
+---
+
+## Deploying
+
+It's a static build. Hosted on Vercel (config in [`vercel.json`](vercel.json):
+`npm run build -w @bonus-builder/web` → `apps/web/dist`). Any static host works. The app
+holds no secrets — the MCP token is entered by the user and kept in their browser.
+
+---
+
+## License
+
+Apache-2.0. Built by [Kula Digital](https://kula.digital). Take it, learn from it, build
+on it.

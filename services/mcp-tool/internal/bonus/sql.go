@@ -1,4 +1,4 @@
-// Package bonus is the Go re-implementation of @core24/bonus-engine for the
+// Package bonus is the Go re-implementation of @bonus-builder/engine for the
 // compute_instructor_bonus MCP tool. The arithmetic is held to the TS engine's
 // golden fixtures in CI (see README — the parity contract).
 package bonus

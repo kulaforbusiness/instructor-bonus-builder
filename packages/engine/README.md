@@ -1,4 +1,4 @@
-# @core24/bonus-engine
+# @bonus-builder/engine
 
 The deterministic, dependency-free core of Instructor Bonus Builder. It takes
 already-fetched class + attendance rows and splits a fixed pool across
@@ -51,14 +51,16 @@ instructors get $0 but stay in the table. The allocation reconciles to the cent:
 Other params: `pool` (changeable; `poolMode` `fixed_dollar` or `percent_of_payroll`),
 `weightRetention/Capacity`, `payPerClass` + `superRate` (display only),
 `aboveBaselineMode` (`ratio_gt_1` default, or `blended_gt_studio_mean`),
-`minBaselineObs`, `minClasses`, and the `timeslot` band config.
+`minBaselineObs`, `minClasses`, the `timeslot` band config, `payRateOverrides`
+(per-staff pay-per-class, until rates live in the source), and `excludeStaffIds`
+(drop specific staff entirely — they don't score, earn, or pollute the baselines).
 
 Every run carries a `paramsHash` — same params ⇒ same hash ⇒ same math.
 
 ## Usage
 
 ```ts
-import { computeBonus } from "@core24/bonus-engine";
+import { computeBonus } from "@bonus-builder/engine";
 
 const result = computeBonus({
   periodLabel: "2026-05",

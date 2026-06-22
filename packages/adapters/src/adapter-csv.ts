@@ -6,7 +6,7 @@
 //   attendance.csv: member_id,class_session_id            (attended, period P)
 //   returned.csv:   member_id                             (attended anything in P+1)
 
-import type { ClassRow, AttendanceRow } from "@core24/bonus-engine";
+import type { ClassRow, AttendanceRow } from "@bonus-builder/engine";
 import type { BonusDataAdapter, EngineInputData } from "./adapter.js";
 import { parseCsv } from "./csv.js";
 

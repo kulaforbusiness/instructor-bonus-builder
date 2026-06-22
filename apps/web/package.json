@@ -1,5 +1,5 @@
 {
-  "name": "@core24/bonus-web",
+  "name": "@bonus-builder/web",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -10,8 +10,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@core24/bonus-engine": "*",
-    "@core24/bonus-adapters": "*",
+    "@bonus-builder/engine": "*",
+    "@bonus-builder/adapters": "*",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

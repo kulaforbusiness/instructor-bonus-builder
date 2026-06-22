@@ -1,4 +1,4 @@
-// @core24/bonus-engine — public API.
+// @bonus-builder/engine — public API.
 //
 // The engine is the fixed, deterministic core. The *definitions* (business-level
 // retention, slot-standardised capacity, fixed-pool pro-rata) do not change;

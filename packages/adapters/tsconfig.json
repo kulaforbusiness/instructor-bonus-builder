@@ -11,7 +11,7 @@
     "declaration": true,
     "outDir": "dist",
     "paths": {
-      "@core24/bonus-engine": ["../engine/src/index.ts"]
+      "@bonus-builder/engine": ["../engine/src/index.ts"]
     }
   },
   "include": ["src", "test"]

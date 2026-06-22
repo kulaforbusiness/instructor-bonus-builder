@@ -108,8 +108,9 @@ never call those systems directly. In the app:
 2. **Get your endpoint + token from the Kula console.** In **kula-org-admin** open
    **Settings → Integrations → MCP Tokens** and create a token — pick a scope
    (`operations` or `admin` is right for this app; avoid `full` unless you need raw PII).
-   The console shows the **token** and its **endpoint URL** together. Treat the token like
-   a database password.
+   The console shows the **token** and the exact **endpoint URL** to use — e.g.
+   `https://mcp.kula.digital/mcp` (or your region's, such as `https://au-mcp.kula.digital/mcp`).
+   Treat the token like a database password.
 3. Paste both into the app and **Save & connect** (stored only in your browser) — it then
    collapses to a "Connected" chip with a *Configure* button.
 4. It auto-loads your **locations**; **All locations** is the default (each studio is

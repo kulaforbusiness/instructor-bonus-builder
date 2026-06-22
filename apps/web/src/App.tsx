@@ -387,7 +387,7 @@ function SourceCard(props: {
             <label>MCP endpoint</label>
             <input
               className="input"
-              placeholder="https://mcp-dev.kulaos.com/mcp"
+              placeholder="https://mcp.kula.digital/mcp"
               value={settings.connection.endpoint}
               onChange={(e) => update({ connection: { ...settings.connection, endpoint: e.target.value } })}
             />

@@ -66,6 +66,25 @@ describe("kula-mcp adapter", () => {
     expect(result.rows).toHaveLength(2);
   });
 
+  it("fetchClasses returns a window with derived counts and never queries returned members", async () => {
+    const seen: string[] = [];
+    const spy: ExecuteQuery = async (sql) => {
+      seen.push(sql);
+      return stub(sql);
+    };
+    const adapter = createKulaMcpAdapter(spy);
+    const classes = await adapter.fetchClasses({
+      locationId: "studio",
+      start: "2025-11-01T00:00:00",
+      endExclusive: "2026-05-01T00:00:00",
+    });
+    expect(classes.find((c) => c.classSessionId === "cA")!.attendedCount).toBe(3);
+    expect(classes.find((c) => c.classSessionId === "cB")!.attendedCount).toBe(0);
+    // The baseline fetch is fills-only: no P+1 returned-members query.
+    expect(seen.some((sql) => sql.includes("SELECT DISTINCT"))).toBe(false);
+    expect(seen).toHaveLength(2); // classes + attendance
+  });
+
   it("builds month ranges with an exclusive end and December rollover", () => {
     expect(monthRange(2026, 5)).toEqual({ start: "2026-05-01T00:00:00", endExclusive: "2026-06-01T00:00:00" });
     expect(monthRange(2026, 12)).toEqual({ start: "2026-12-01T00:00:00", endExclusive: "2027-01-01T00:00:00" });
@@ -102,5 +121,28 @@ describe("csv adapter", () => {
     expect(data.classes.find((c) => c.classSessionId === "cB")!.attendedCount).toBe(1);
     expect(data.attendance).toHaveLength(3);
     expect(data.returnedMemberIds).toEqual(["m1", "m2"]);
+  });
+
+  it("fetchClasses parses the optional baseline CSVs, or returns [] when absent", async () => {
+    const noBaseline = createCsvAdapter({
+      sessionsCsv: "class_session_id,instructor_staff_id,instructor_name,location_id,weekday,hour,capacity",
+      attendanceCsv: "member_id,class_session_id",
+      returnedCsv: "member_id",
+    });
+    expect(await noBaseline.fetchClasses({ locationId: "studio", start: "", endExclusive: "" })).toEqual([]);
+
+    const withBaseline = createCsvAdapter({
+      sessionsCsv: "class_session_id,instructor_staff_id,instructor_name,location_id,weekday,hour,capacity",
+      attendanceCsv: "member_id,class_session_id",
+      returnedCsv: "member_id",
+      baselineSessionsCsv: [
+        "class_session_id,instructor_staff_id,instructor_name,location_id,weekday,hour,capacity",
+        "h1,alison,Alison,studio,1,6,10",
+      ].join("\n"),
+      baselineAttendanceCsv: ["member_id,class_session_id", "m1,h1", "m2,h1"].join("\n"),
+    });
+    const window = await withBaseline.fetchClasses({ locationId: "studio", start: "", endExclusive: "" });
+    expect(window).toHaveLength(1);
+    expect(window[0].attendedCount).toBe(2);
   });
 });

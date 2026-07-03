@@ -12,7 +12,7 @@ export interface Connection {
 }
 
 export type DataSource = "demo" | "live";
-export type StudioPreset = "core24" | "bml" | "custom";
+export type StudioPreset = "rotating" | "fixed" | "custom";
 
 /** Sentinel locationId meaning "every location, each computed separately". */
 export const ALL_LOCATIONS = "__all__";
@@ -54,7 +54,7 @@ const SETTINGS_KEY_V1 = "ibb:settings:v1";
 
 export const DEFAULT_SETTINGS: Settings = {
   dataSource: "demo",
-  preset: "core24",
+  preset: "rotating",
   pool: 5000,
   poolMode: "fixed_dollar",
   floorEnabled: false,

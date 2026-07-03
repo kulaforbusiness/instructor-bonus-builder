@@ -495,22 +495,24 @@ function ScenarioCard({ settings, update }: { settings: Settings; update: (p: Pa
     <div className="card">
       <h2>Scenario</h2>
 
-      <div className="field">
-        <label>
-          Studio preset <Help text="A starting point, not a lock — both studios start on absolute fill. Core24's high-rotation roster can also try 'vs slot history'. Selecting a preset re-applies its defaults." />
-        </label>
-        <div className="seg">
-          <button className={settings.preset === "core24" ? "active" : ""} onClick={() => applyPreset("core24")}>
-            Core24
-          </button>
-          <button className={settings.preset === "bml" ? "active" : ""} onClick={() => applyPreset("bml")}>
-            BML
-          </button>
-          <button className={settings.preset === "custom" ? "active" : ""} onClick={() => applyPreset("custom")}>
-            Custom
-          </button>
+      {settings.dataSource === "demo" && (
+        <div className="field">
+          <label>
+            Starting point <Help text="A starting point, not a lock — both start on absolute fill. A high-rotation roster can also try 'vs slot history'. Selecting one re-applies its defaults. Only shown for the demo — live studios configure these directly below." />
+          </label>
+          <div className="seg">
+            <button className={settings.preset === "rotating" ? "active" : ""} onClick={() => applyPreset("rotating")}>
+              Rotating roster
+            </button>
+            <button className={settings.preset === "fixed" ? "active" : ""} onClick={() => applyPreset("fixed")}>
+              Fixed roster
+            </button>
+            <button className={settings.preset === "custom" ? "active" : ""} onClick={() => applyPreset("custom")}>
+              Custom
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="field">
         <label>Bonus pool</label>

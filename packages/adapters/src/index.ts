@@ -7,5 +7,5 @@ export type { ExecuteQuery, LocationRow } from "./adapter-kula-mcp.js";
 export { createCsvAdapter } from "./adapter-csv.js";
 export type { CsvSources } from "./adapter-csv.js";
 export { parseCsv } from "./csv.js";
-export { classesSql, attendanceSql, returnedSql, sqlLiteral } from "./sql.js";
+export { classesSql, attendanceSql, returnedSql, locationsSql, sqlLiteral } from "./sql.js";
 export type { SqlRange } from "./sql.js";

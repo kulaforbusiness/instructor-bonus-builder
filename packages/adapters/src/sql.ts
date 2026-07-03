@@ -20,11 +20,26 @@ export interface SqlRange {
   endExclusive: string; // ISO, exclusive
 }
 
-/** Studio locations — for the location picker. people.location isn't read-guarded. */
+/**
+ * Studio locations — for the location picker. people.location isn't
+ * read-guarded, but it isn't studio-only either: booking systems commonly
+ * register door/turnstile access points, retail, and treatment rooms as their
+ * own "location" alongside the actual class studios. Rather than guess from
+ * the name, only list locations with at least one delivered, instructor-led
+ * class ever recorded against them — the same non-cancelled/has-instructor
+ * filter classesSql() already applies, so a door or therapy room (which never
+ * hosts a class) is excluded on its own, and any real studio or room is
+ * included regardless of how it's named.
+ */
 export function locationsSql(): string {
-  return `SELECT source, source_external_id, name
-FROM people.location
-ORDER BY name;`;
+  return `
+SELECT DISTINCT loc.source, loc.source_external_id, loc.name
+FROM people.location loc
+JOIN bookings.class_session_guarded cs
+  ON cs.location_id = loc.source_external_id AND cs.source = loc.source
+WHERE cs.instructor_staff_id IS NOT NULL
+  AND COALESCE(cs.status, '') <> 'cancelled'
+ORDER BY loc.name;`.trim();
 }
 
 /**

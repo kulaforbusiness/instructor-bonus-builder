@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { computeBonus } from "@bonus-builder/engine";
-import { createKulaMcpAdapter, createCsvAdapter, monthRange, classesSql, returnedSql } from "../src/index.js";
+import { createKulaMcpAdapter, createCsvAdapter, monthRange, classesSql, returnedSql, locationsSql, fetchKulaLocations } from "../src/index.js";
 import type { ExecuteQuery } from "../src/index.js";
 
 // A stub execute_query that routes by query shape and returns canned rows.
@@ -96,6 +96,27 @@ describe("kula-mcp adapter", () => {
     expect(sql).toContain("<> 'cancelled'");
     expect(sql).toContain("'o''brien'"); // escaped
     expect(returnedSql({ locationId: "x", start: "a", endExclusive: "b" })).toContain("SELECT DISTINCT");
+  });
+
+  it("locationsSql only lists locations with a delivered, instructor-led class (excludes door/therapy/access-point rows)", () => {
+    const sql = locationsSql();
+    expect(sql).toContain("FROM people.location loc");
+    expect(sql).toContain("JOIN bookings.class_session_guarded cs");
+    expect(sql).toContain("cs.instructor_staff_id IS NOT NULL");
+    expect(sql).toContain("<> 'cancelled'");
+    expect(sql).toContain("SELECT DISTINCT loc.source, loc.source_external_id, loc.name");
+  });
+
+  it("fetchKulaLocations maps the filtered rows for the picker", async () => {
+    const rows: ExecuteQuery = async () => [
+      { source: "gymmaster", source_external_id: "loc-1", name: "Frankston Cycle Studio" },
+      { source: "gymmaster", source_external_id: "loc-2", name: "Mornington Pilates Studio" },
+    ];
+    const locs = await fetchKulaLocations(rows);
+    expect(locs).toEqual([
+      { source: "gymmaster", sourceExternalId: "loc-1", name: "Frankston Cycle Studio" },
+      { source: "gymmaster", sourceExternalId: "loc-2", name: "Mornington Pilates Studio" },
+    ]);
   });
 });
 

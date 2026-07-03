@@ -31,12 +31,13 @@ export const DEFAULT_PARAMS: EngineParams = {
 };
 
 /**
- * Per-studio starting points. Both default to absolute fill; Core24 (a
- * high-rotation roster) may switch capacityMode to "vs_slot_history".
+ * Generic starting points, not tied to any one studio. Both default to
+ * absolute fill; a high-rotation roster may switch capacityMode to
+ * "vs_slot_history".
  */
-export const STUDIO_PRESETS: Record<"bml" | "core24", EngineParamsInput> = {
-  bml: { capacityMode: "absolute_fill" },
-  core24: { capacityMode: "absolute_fill" },
+export const STUDIO_PRESETS: Record<"rotating" | "fixed", EngineParamsInput> = {
+  rotating: { capacityMode: "absolute_fill" },
+  fixed: { capacityMode: "absolute_fill" },
 };
 
 /**

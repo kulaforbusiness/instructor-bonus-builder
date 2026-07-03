@@ -7,7 +7,7 @@ others. The deterministic engine math (the trust core) stays fixed.
 |---|---|---|
 | **Data** | `packages/adapters/src/adapter-*.ts` | Implement one `BonusDataAdapter` for your backend (MBO, Wix, Hapana, your DB, CSV). |
 | **Theme** | `apps/web/src/styles/kula-theme.css` | Replace one token file (palette + two font families) to re-skin everything. |
-| **Model** | `EngineParams` (runtime) | Pool, weighting, pay rate, super, timeslot bands, baseline window, levers. No code change. |
+| **Model** | `EngineParams` (runtime) | Pool (+ floor/cap), weighting, capacity mode (absolute fill / vs slot history), baseline window, bar (median/fixed), member floor, pay rate, super, levers. No code change. |
 
 ---
 
@@ -54,8 +54,9 @@ class instructors to **personal trainers**:
 - **Population** becomes "members who trained with PT X this period."
 - **Retention** stays business-level: is the member still active next period.
 - **Capacity** becomes that modality's fill proxy (booked PT slots ÷ available
-  slots), standardised against the **same per-slot baseline**.
-- The fixed-pool pro-rata split is unchanged.
+  slots) — absolute by default, or vs the slot's trailing median where rosters
+  genuinely rotate.
+- The min-max team ranking, median bar, and cent-exact pro-rata split are unchanged.
 
 Other natural fits: **sales-rep commissions** (population = leads worked, "capacity"
 = conversion vs slot baseline), **front-desk bonuses**, **studio-manager pools**.
@@ -73,3 +74,10 @@ In every case you write one adapter and set params — the math and its guarante
   and narrates the result — it never computes a bonus. Keep it that way.
 - **Surface, don't hide, thin data.** Tiny denominators, missing next-period
   data, and zero-capacity classes are flagged, not silently averaged.
+- **Room capacity must be real.** Fill scores are junk against a blanket studio
+  number — the engine's capacity audit (missing %, single-value-across-types)
+  must stay wired to a visible stop-banner, and per-class capacity must come
+  from the source system.
+- **Show the pot's working.** The pool resolution (raw → floor → cap → final $)
+  renders before every allocation. A percentage that silently becomes a bill is
+  how owners lose trust.

@@ -29,28 +29,42 @@ line**.
 
 ## The model in one minute
 
+*(The teacher-readable version, with a fully worked month: [`docs/HOW-IT-WORKS.md`](docs/HOW-IT-WORKS.md).)*
+
 Each instructor is scored at **studio level** (never per-class — that's where trust
 breaks down) on **two metrics**:
 
 1. **Retention** — of the members who came to this instructor's classes this month, how
    many came back to *the studio* (any class) next month. Coming back to a *different*
    teacher still counts: you're rewarding "keeps members engaged", not poaching loyalty.
-2. **Capacity (fill)** — how full their classes run (attendance ÷ capacity).
+2. **Capacity** — by default **absolute fill**: how full their classes run against the
+   room's own seats (attendance ÷ room capacity), so a teacher who owns a packed slot
+   keeps scoring on it and tenure helps. An optional **vs slot history** mode (for
+   high-rotation rosters) scores fill against that exact day-and-time's trailing
+   6-month median instead — with an ownership warning where one teacher *is* the slot's
+   history.
 
-Both are **standardised against the studio's own history for that exact day & time**, so
-a 6am instructor is judged against other 6am classes, not against 6pm prime time. A
-score of **1.0 = exactly par for your slots; above 1.0 = beating them.**
+Both metrics are **ranked across the team** each month (this month's lowest = 0,
+highest = 1 — a rate and a ratio won't share an axis otherwise) and blended
+**60% retention / 40% capacity** by default.
 
-A **fixed pool** (e.g. $5,000/month) is then split **pro-rata by how far above baseline**
-each instructor scored. Below baseline → $0. The split reconciles to the cent.
+The **pool** is a fixed dollar amount, or a % of instructor pay bounded by an optional
+floor and a hard cap (default: on, at 10% of pay) — and its working (raw → floor → cap
+→ final $) is shown before every allocation. The pool is then split **pro-rata by
+distance above the bar** — the team's **median score** by default. At or below the bar
+→ $0 (still shown, never diluting the pool). The split reconciles to the cent.
 
 ```
-score = 0.70 × retention + 0.30 × capacity      (weights are adjustable)
-bonus = pool × (score − 1) ÷ Σ(score − 1)        across everyone above baseline
+score = 0.60 × retention_rank + 0.40 × capacity_rank     (weights adjustable)
+pool  = min( max(raw, floor if on), cap if on )           (working always displayed)
+bonus = pool × (score − median) ÷ Σ(score − median)       across everyone above the bar
 ```
 
-Every number is explained in the app's **Why** panel, and every run is stamped with a
-hash so the same inputs + settings always reproduce the same result.
+Guardrails are built in: teachers under **15 distinct members** (or under 3 classes)
+are flagged and by default sit out the pool — small denominators are noise — and every
+run **audits the room-capacity data** (blanket values / missing capacities stop the run
+visibly). Every number is explained in the app's **Why** panel, and every run is stamped
+with a hash so the same inputs + settings always reproduce the same result.
 
 ---
 
@@ -58,16 +72,22 @@ hash so the same inputs + settings always reproduce the same result.
 
 Open the demo and you'll find:
 
+- **The pot, worked out** — the pool resolution (raw → floor → cap → final $) and the
+  bar render above every allocation, so a percentage never silently becomes a bill.
 - **Allocation table** — instructor · classes · attendances · fill % · retention % ·
-  *draw vs slot* (bodies above the slot average) · score · **bonus $**. Every column
-  header has a **?** that pops up an explanation.
-- **Why panel** — for each instructor, a plain-English justification ("beat their slots
-  with 67.9% retention — 1.17× the 58% typical for their timeslots — and earns $1,275.78"),
-  the audit numbers behind it, and a glossary.
-- **Scenario controls** — set the **pool** ($ or % of payroll), pick any **month**,
-  drag the **retention/capacity weighting**, and flip **levers** on/off (each metric,
-  the per-slot standardisation, the above-baseline cut, the min-classes guard) to see
-  the allocation recompute live.
+  score · **bonus $** (plus *cap. score* and *draw vs slot* columns in slot-history
+  mode). Every column header has a **?** that pops up an explanation.
+- **Why panel** — for each instructor, a plain-English justification ("Retention 87%:
+  of 23 members, 20 returned… ranked across the team → blended score 0.958… finished
+  0.180 above the team median and earns $2,821.23"), the audit numbers behind it, and
+  a glossary.
+- **Scenario controls** — studio preset, the **pool** ($ or % of pay with floor/cap),
+  the **capacity mode** (absolute fill / vs slot history), the **bar** (team median or
+  fixed), the **member floor**, any **month**, the **retention/capacity weighting**,
+  and **levers** (each metric, the min-classes guard, the member floor) — the
+  allocation recomputes live.
+- **Data warnings that won't be missed** — a suspect room-capacity audit or an owned
+  slot (one teacher *is* their slot's history) shows as a banner, not a footnote.
 - **Compare months** — run 3–6 months side by side: who *always* earns, who *never*
   does, and each person's total/average/impact (bonus as a share of their pay).
 - **Staff panel** — set a **per-instructor pay rate** (until rates live in your source)
@@ -89,7 +109,7 @@ Requires Node 20+.
 git clone https://github.com/kulaforbusiness/instructor-bonus-builder
 cd instructor-bonus-builder
 npm install
-npm test                          # 34 tests: the engine's hand-checked + golden-master proofs
+npm test                          # 71 tests: the engine's hand-checked + golden-master proofs
 npm run dev -w @bonus-builder/web # opens the app on a built-in sample studio
 ```
 

@@ -17,14 +17,15 @@ examples:
   - prompt: "How is Alison tracking this month?"
     expected_outcome: >-
       A short read of Alison's row from compute_instructor_bonus — classes,
-      retention %, capacity %, draw above slot, score, and the bonus she'd earn at
-      the current pool — with one line on what's driving it. Numbers are the
-      tool's, never computed in the reply.
+      retention %, fill %, her team-ranked score (0–1), the bar, how far above it
+      she finished, and the bonus she'd earn at the current pool — with one line
+      on what's driving it. Numbers are the tool's, never computed in the reply.
     tags: [happy_path]
   - prompt: "If I set the pool to $5k for May, who gets what?"
     expected_outcome: >-
-      The full allocation table for May at a $5,000 pool, sorted by bonus, noting
-      who's above baseline and flagging anyone with thin data.
+      The pool working (raw → floor → cap → final dollars), then the full May
+      allocation sorted by bonus, noting who cleared the bar and flagging anyone
+      with thin data.
     tags: [scenario]
 ---
 
@@ -47,18 +48,31 @@ the tool, and narrate.
    specified them; otherwise the studio defaults apply. Pass `instructor` for a
    single-person question; omit it for the whole table.
 
-3. **Narrate the tool's output.** For one instructor: classes, retention %,
-   capacity %, **draw above slot** (bodies above the average for their exact
-   day/time), score, whether they're above baseline, and the bonus dollars. For
-   the table: who's above baseline and their share, sorted by bonus.
+3. **Narrate the pool first.** Read back `poolResolution` — total pay, raw pool,
+   floor (applied or not), cap (applied or not), final dollars — before any
+   shares. A percentage that silently becomes a bill is the trust failure this
+   product exists to prevent.
 
-4. **Be honest about data.** Surface any `flags` (thin denominator, no
-   next-period data, capacity-only fallback) — never smooth them over. If the
-   pool is unallocated (no one above baseline), say so plainly.
+4. **Narrate the tool's output.** For one instructor: classes, retention %,
+   fill %, their **team-ranked score** (0–1 — where they sit between this
+   month's lowest and highest, mixed 60/40 by default; NEVER describe 1.0 as
+   "par"), the bar (`threshold` — team median or fixed), how far above it they
+   finished (`eligibleWeight`), and the bonus dollars. Mention **draw above
+   slot** and the baseline tier only when the run's `capacityMode` is
+   `vs_slot_history`. For the table: who cleared the bar and their share,
+   sorted by bonus.
+
+5. **Be honest about data.** Surface any `flags` (below the member floor, thin
+   classes, capacity-only fallback, own-slot baseline) and run `notes` — never
+   smooth them over. If `capacityAudit.suspect` is true, lead with it: the fill
+   numbers can't be trusted until the room-capacity data is fixed. If the pool
+   is unallocated (nobody above the bar), say so plainly — it is deliberately
+   not smeared into a raise.
 
 ## Output
 
 A short, plain-English read grounded entirely in the tool's numbers. State the
 definitions when useful ("retention here means they came back to the studio, not
-necessarily to this teacher"). No emoji; money and percentages as the tool gives
-them. Never present a number you derived yourself.
+necessarily to this teacher"; "the score is where they sit between the team's
+lowest and highest this month"). No emoji; money and percentages as the tool
+gives them. Never present a number you derived yourself.

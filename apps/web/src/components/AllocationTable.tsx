@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { BonusResult, BonusResultRow } from "@bonus-builder/engine";
-import { explainRow, FIELD_GLOSSARY } from "@bonus-builder/engine";
+import { explainRow, explainPool, FIELD_GLOSSARY, NOTE_MEANINGS } from "@bonus-builder/engine";
 import type { StaffAnalysis } from "../lib/staff.js";
 import { Help } from "./Help.js";
 import { money, pct, num, signed, monthLabel } from "../lib/format.js";
@@ -8,20 +8,33 @@ import { downloadCsv } from "../lib/csvExport.js";
 
 type StaffLoader = (staffId: string) => Promise<StaffAnalysis | null>;
 
-type SortKey = "instructor" | "classes" | "attend" | "fill" | "retention" | "draw" | "score" | "bonus";
+type SortKey = "instructor" | "classes" | "attend" | "fill" | "retention" | "capscore" | "draw" | "score" | "bonus";
+
+type Column = { key: SortKey; label: string; help: string; num: boolean; get: (r: BonusResultRow) => number | string | null };
 
 // Column definitions drive both the sortable headers and their sort accessors.
-// (Body cells keep their bespoke formatting in <Row>.)
-const COLUMNS: { key: SortKey; label: string; help: string; num: boolean; get: (r: BonusResultRow) => number | string | null }[] = [
-  { key: "instructor", label: "Instructor", help: "The teacher being scored — studio-level, across all their classes this month.", num: false, get: (r) => r.instructorName },
-  { key: "classes", label: "Classes", help: FIELD_GLOSSARY.classes, num: true, get: (r) => r.classes },
-  { key: "attend", label: "Attend.", help: "Total attendances across their classes this month. Hover a cell for the per-class average.", num: true, get: (r) => r.totalAttendances },
-  { key: "fill", label: "Fill", help: FIELD_GLOSSARY.capacityPct, num: true, get: (r) => r.capacityPct },
-  { key: "retention", label: "Retention", help: FIELD_GLOSSARY.retentionPct, num: true, get: (r) => r.retentionPct },
-  { key: "draw", label: "Draw vs slot", help: FIELD_GLOSSARY.drawAboveSlot, num: true, get: (r) => r.drawAboveSlot },
-  { key: "score", label: "Score", help: FIELD_GLOSSARY.score, num: true, get: (r) => r.score },
-  { key: "bonus", label: "Bonus", help: FIELD_GLOSSARY.bonusDollars, num: true, get: (r) => r.bonusDollars },
-];
+// (Body cells keep their bespoke formatting in <Row>.) The slot columns only
+// exist in vs-slot-history mode — absolute fill has no slot machinery.
+function columnsFor(vsMode: boolean): Column[] {
+  const base: Column[] = [
+    { key: "instructor", label: "Instructor", help: "The teacher being scored — studio-level, across all their classes this month.", num: false, get: (r) => r.instructorName },
+    { key: "classes", label: "Classes", help: FIELD_GLOSSARY.classes, num: true, get: (r) => r.classes },
+    { key: "attend", label: "Attend.", help: "Total attendances across their classes this month. Hover a cell for the per-class average.", num: true, get: (r) => r.totalAttendances },
+    { key: "fill", label: "Fill", help: FIELD_GLOSSARY.capacityPct, num: true, get: (r) => r.capacityPct },
+    { key: "retention", label: "Retention", help: FIELD_GLOSSARY.retentionPct, num: true, get: (r) => r.retentionPct },
+  ];
+  if (vsMode) {
+    base.push(
+      { key: "capscore", label: "Cap. score", help: FIELD_GLOSSARY.capacityScoreRaw, num: true, get: (r) => r.capacityScoreRaw },
+      { key: "draw", label: "Draw vs slot", help: FIELD_GLOSSARY.drawAboveSlot, num: true, get: (r) => r.drawAboveSlot },
+    );
+  }
+  base.push(
+    { key: "score", label: "Score", help: FIELD_GLOSSARY.score, num: true, get: (r) => r.score },
+    { key: "bonus", label: "Bonus", help: FIELD_GLOSSARY.bonusDollars, num: true, get: (r) => r.bonusDollars },
+  );
+  return base;
+}
 
 export function AllocationTable({
   result,
@@ -35,12 +48,15 @@ export function AllocationTable({
   const [open, setOpen] = useState<string | null>(null);
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" } | null>(null);
 
+  const vsMode = result.capacityMode === "vs_slot_history";
+  const columns = useMemo(() => columnsFor(vsMode), [vsMode]);
+
   const toggleSort = (key: SortKey) =>
     setSort((s) => (s?.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "instructor" ? "asc" : "desc" }));
 
   const sortedRows = useMemo(() => {
     if (!sort) return result.rows; // default = engine order (bonus desc)
-    const col = COLUMNS.find((c) => c.key === sort.key);
+    const col = columns.find((c) => c.key === sort.key);
     if (!col) return result.rows;
     const dir = sort.dir === "asc" ? 1 : -1;
     return [...result.rows].sort((a, b) => {
@@ -52,7 +68,12 @@ export function AllocationTable({
       if (typeof av === "string" || typeof bv === "string") return String(av).localeCompare(String(bv)) * dir;
       return ((av as number) - (bv as number)) * dir;
     });
-  }, [result.rows, sort]);
+  }, [result.rows, sort, columns]);
+
+  const bar =
+    result.threshold.mode === "cohort_median"
+      ? `team median ${num(result.threshold.value, 3)}`
+      : `fixed ${num(result.threshold.value, 3)}`;
 
   return (
     <div className="card">
@@ -66,24 +87,62 @@ export function AllocationTable({
           {result.poolUnallocated > 0 && <> &nbsp;·&nbsp; unspent <b>{money(result.poolUnallocated)}</b></>}
           <br />
           weighting {Math.round(result.weights.retention * 100)}/{Math.round(result.weights.capacity * 100)}{" "}
-          (retention/capacity) &nbsp;·&nbsp; <span className="mono">{result.paramsHash}</span>
+          (retention/capacity) &nbsp;·&nbsp; bar {bar} &nbsp;·&nbsp; <span className="mono">{result.paramsHash}</span>
         </div>
         <button className="btn ghost" onClick={() => downloadCsv(result)}>
           Export CSV
         </button>
       </div>
 
-      {result.notes.includes("no_qualifiers_pool_unallocated") && (
+      {/* The pool working — the resolved live dollar figure, shown every run. */}
+      <div className="notice pool-working">
+        <b>The pot, worked out:</b>{" "}
+        {explainPool(result).map((line, i) => (
+          <span key={i}>
+            {i > 0 && " "}
+            {line}
+          </span>
+        ))}{" "}
+        Sharing: score above the {result.threshold.mode === "cohort_median" ? "team median" : "fixed bar"} of{" "}
+        <b>{num(result.threshold.value, 3)}</b> earns a slice, in proportion to the distance above it.
+      </div>
+
+      {result.capacityAudit.suspect && (
         <div className="notice warn">
-          No instructor scored above baseline this month, so the pool is unspent. Lower the bar (turn off the
-          above-baseline cut) or adjust the weighting to distribute it.
+          <b>Stop — the room-capacity data looks wrong, so fill scores can't be trusted.</b>{" "}
+          {result.capacityAudit.reasons.includes("single_capacity_value") &&
+            `Every class shares one capacity value (${result.capacityAudit.distinctCapacities[0]}) across ${result.capacityAudit.distinctClassTypes} class types — that looks like a blanket studio number, not per-room capacity. `}
+          {result.capacityAudit.reasons.includes("high_missing_capacity") &&
+            `${result.capacityAudit.missingCapacityPct}% of classes (${result.capacityAudit.missingCapacityClasses} of ${result.capacityAudit.totalClasses}) have no room capacity recorded. `}
+          Fix the capacity data in the booking system before paying on these numbers.
         </div>
       )}
+
+      {result.ownedSlots.length > 0 && (
+        <div className="notice warn">
+          <b>Owned slots:</b>{" "}
+          {result.ownedSlots
+            .map((s) => `${s.slotLabel} (${s.dominantInstructorName ?? s.dominantInstructorId} taught ${Math.round(s.dominantShare * 100)}% of its history)`)
+            .join(", ")}
+          . In vs-slot-history mode these teachers are measured against themselves — use absolute fill for a fair read.
+        </div>
+      )}
+
+      {result.notes.includes("no_positive_eligibility_pool_unallocated") && (
+        <div className="notice warn">{NOTE_MEANINGS.no_positive_eligibility_pool_unallocated}</div>
+      )}
+      {result.notes
+        .filter((n) => n !== "no_positive_eligibility_pool_unallocated")
+        .map((n) => (
+          <div className="notice" key={n}>
+            {NOTE_MEANINGS[n] ?? n}
+          </div>
+        ))}
 
       <table className="alloc">
         <thead>
           <tr>
-            {COLUMNS.map((c) => (
+            {columns.map((c) => (
               <th
                 key={c.key}
                 className={c.num ? "num" : undefined}
@@ -110,6 +169,8 @@ export function AllocationTable({
               key={r.instructorStaffId}
               r={r}
               result={result}
+              vsMode={vsMode}
+              colSpan={columns.length + 1}
               loadStaffAnalysis={loadStaffAnalysis}
               open={open === r.instructorStaffId}
               onToggle={() => setOpen(open === r.instructorStaffId ? null : r.instructorStaffId)}
@@ -124,19 +185,23 @@ export function AllocationTable({
 function Row({
   r,
   result,
+  vsMode,
+  colSpan,
   loadStaffAnalysis,
   open,
   onToggle,
 }: {
   r: BonusResultRow;
   result: BonusResult;
+  vsMode: boolean;
+  colSpan: number;
   loadStaffAnalysis?: StaffLoader;
   open: boolean;
   onToggle: () => void;
 }) {
   return (
     <>
-      <tr className={r.aboveBaseline ? "" : "below"}>
+      <tr className={r.aboveThreshold ? "" : "below"}>
         <td>
           {r.instructorName}
           {r.flags.length > 0 && <span className="flag" title={r.flags.join(", ")}>⚑</span>}
@@ -149,13 +214,16 @@ function Row({
           {pct(r.capacityPct)}
         </td>
         <td className="num mono">{pct(r.retentionPct)}</td>
-        <td className="num mono">
-          {r.drawAboveSlot === null ? (
-            "—"
-          ) : (
-            <span className={r.drawAboveSlot >= 0 ? "draw-pos" : "draw-neg"}>{signed(r.drawAboveSlot)}</span>
-          )}
-        </td>
+        {vsMode && <td className="num mono">{r.capacityScoreRaw === null ? "—" : `${num(r.capacityScoreRaw, 2)}×`}</td>}
+        {vsMode && (
+          <td className="num mono">
+            {r.drawAboveSlot === null ? (
+              "—"
+            ) : (
+              <span className={r.drawAboveSlot >= 0 ? "draw-pos" : "draw-neg"}>{signed(r.drawAboveSlot)}</span>
+            )}
+          </td>
+        )}
         <td className="num mono">{num(r.score, 3)}</td>
         <td className="num mono bonus">{money(r.bonusDollars)}</td>
         <td className="num">
@@ -166,8 +234,8 @@ function Row({
       </tr>
       {open && (
         <tr className="drill">
-          <td colSpan={9}>
-            <Why r={r} result={result} loadStaffAnalysis={loadStaffAnalysis} />
+          <td colSpan={colSpan}>
+            <Why r={r} result={result} vsMode={vsMode} loadStaffAnalysis={loadStaffAnalysis} />
           </td>
         </tr>
       )}
@@ -175,7 +243,17 @@ function Row({
   );
 }
 
-function Why({ r, result, loadStaffAnalysis }: { r: BonusResultRow; result: BonusResult; loadStaffAnalysis?: StaffLoader }) {
+function Why({
+  r,
+  result,
+  vsMode,
+  loadStaffAnalysis,
+}: {
+  r: BonusResultRow;
+  result: BonusResult;
+  vsMode: boolean;
+  loadStaffAnalysis?: StaffLoader;
+}) {
   const [glossary, setGlossary] = useState(false);
   const ex = explainRow(r, result);
 
@@ -216,9 +294,11 @@ function Why({ r, result, loadStaffAnalysis }: { r: BonusResultRow; result: Bonu
         <span>attend. {r.totalAttendances} (avg {num(r.avgAttendancePerClass, 1)}/class)</span>
         <span>avg cap {num(r.avgCapacity, 0)}</span>
         <span>pop {r.population} → {r.retained} returned</span>
-        <span>retNorm {num(r.retNorm, 3)}</span>
-        <span>capNorm {num(r.capNorm, 3)}</span>
-        <span>baseline {r.baselineTier ?? "—"}</span>
+        {vsMode && <span>cap score {num(r.capacityScoreRaw, 3)}</span>}
+        <span>retention rank {num(r.retNorm, 3)}</span>
+        <span>capacity rank {num(r.capNorm, 3)}</span>
+        <span>above bar {num(r.eligibleWeight, 3)}</span>
+        {vsMode && <span>baseline {r.baselineTier ?? "—"}</span>}
         <span>base pay {money(r.basePayDollars)}</span>
       </div>
       <button className="expand-btn" onClick={() => setGlossary(!glossary)}>

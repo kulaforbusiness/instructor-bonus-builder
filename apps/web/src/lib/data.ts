@@ -3,8 +3,9 @@
 // multi-month compare cheap and lets the report reopen without re-fetching.
 
 import { createKulaMcpAdapter, monthRange, type EngineInputData } from "@bonus-builder/adapters";
+import type { ClassRow } from "@bonus-builder/engine";
 import { createMcpExecuteQuery } from "./mcp.js";
-import { parseMonth, nextMonth } from "./format.js";
+import { parseMonth, nextMonth, prevMonth, monthsEndingAt } from "./format.js";
 import { getSnapshot, saveSnapshot, type Connection } from "./store.js";
 
 export function ranges(month: string) {
@@ -34,6 +35,23 @@ export async function loadMonth(
   const data = await adapter.fetchInputs({ locationId, ...ranges(month) });
   await saveSnapshot({ locationId, month, fetchedAt: new Date().toISOString(), data });
   return { data, fromCache: false };
+}
+
+/**
+ * The trailing `months`-month class window before `month` — the input for the
+ * vs-slot-history baselines. Reuses the cache-first month loader, so windows
+ * shared across runs (and with the compare view) are fetched once.
+ */
+export async function loadBaselineWindow(
+  conn: Connection,
+  locationId: string,
+  month: string,
+  months: number,
+  opts: { forceRefresh?: boolean } = {},
+): Promise<ClassRow[]> {
+  const window = monthsEndingAt(prevMonth(month), months);
+  const map = await loadMonths(conn, locationId, window, opts);
+  return window.flatMap((m) => map.get(m)?.classes ?? []);
 }
 
 /** Load several months (cache-first). Returns a map keyed by month. */

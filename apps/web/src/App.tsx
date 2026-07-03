@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { computeBonus } from "@bonus-builder/engine";
-import type { EngineParamsInput, LeverFlags } from "@bonus-builder/engine";
+import { computeBonus, STUDIO_PRESETS } from "@bonus-builder/engine";
+import type { EngineParamsInput, LeverFlags, ClassRow, CapacityMode, ThresholdMode } from "@bonus-builder/engine";
 import { fetchKulaLocations, type EngineInputData, type LocationRow } from "@bonus-builder/adapters";
 import { createMcpExecuteQuery } from "./lib/mcp.js";
 import { loadStaffAnalysis, type StaffAnalysis } from "./lib/staff.js";
-import { demoInput, DEMO_MONTHS } from "./lib/demo.js";
-import { loadMonth, loadMonths } from "./lib/data.js";
-import { loadSettings, saveSettings, ALL_LOCATIONS, type Settings } from "./lib/store.js";
+import { demoInput, demoBaseline, DEMO_MONTHS } from "./lib/demo.js";
+import { loadMonth, loadMonths, loadBaselineWindow } from "./lib/data.js";
+import { loadSettings, saveSettings, ALL_LOCATIONS, type Settings, type StudioPreset } from "./lib/store.js";
 import { monthLabel, nextMonth, monthsEndingAt } from "./lib/format.js";
 import { AllocationTable } from "./components/AllocationTable.js";
 import { CompareView, type CompareEntry } from "./components/CompareView.js";
@@ -18,7 +18,7 @@ const DEMO_LOC = "demo";
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 type Tab = "allocation" | "compare" | "staff";
-type LocInput = { locationId: string; locationName: string; data: EngineInputData };
+type LocInput = { locationId: string; locationName: string; data: EngineInputData; baselineClasses?: ClassRow[] };
 
 const LEVER_LABELS: { key: keyof LeverFlags; label: string; hint: string }[] = [
   {
@@ -32,19 +32,14 @@ const LEVER_LABELS: { key: keyof LeverFlags; label: string; hint: string }[] = [
     hint: "Include class fill in the blended score. Off → the score is retention only.",
   },
   {
-    key: "timeslotNormalisation",
-    label: "Per-slot standardisation",
-    hint: "Judge each instructor against the studio's own usual for their exact day & time, so a 6am class isn't compared to 6pm prime time. Off → compare everyone to one flat studio average instead.",
-  },
-  {
-    key: "aboveBaselineCut",
-    label: "Above-baseline cut",
-    hint: "Only instructors scoring above baseline (better than par for their slots) share the pool. Off → everyone eligible shares pro-rata by score.",
-  },
-  {
     key: "minClassesGuard",
     label: "Min-classes guard",
-    hint: "Exclude instructors with very few classes — too little data to score reliably. Off → include them anyway.",
+    hint: "Exclude instructors with very few classes this month — too little data to score reliably. Off → include them anyway (still flagged).",
+  },
+  {
+    key: "minMembersGuard",
+    label: "Member floor",
+    hint: "Exclude instructors who taught fewer than the member floor (default 15 distinct members) — with so few members, one no-show swings their retention. Off → flag only; they still compete for the pool.",
   },
 ];
 
@@ -65,7 +60,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("allocation");
   const [locations, setLocations] = useState<LocationRow[]>([]);
   const [allocInputs, setAllocInputs] = useState<LocInput[]>([]);
-  const [compareInputs, setCompareInputs] = useState<{ month: string; data: EngineInputData }[]>([]);
+  const [compareInputs, setCompareInputs] = useState<{ month: string; data: EngineInputData; baselineClasses?: ClassRow[] }[]>([]);
   const [status, setStatus] = useState<{ loading: boolean; error: string | null; note: string | null }>({
     loading: false,
     error: null,
@@ -79,8 +74,17 @@ export default function App() {
     () => ({
       pool: settings.pool,
       poolMode: settings.poolMode,
+      poolFloorEnabled: settings.floorEnabled,
+      poolFloorDollars: settings.floorDollars,
+      poolCapEnabled: settings.capEnabled,
+      poolCapPercentOfPay: settings.capPercentOfPay,
       weightRetention: settings.weightRetentionPct / 100,
       weightCapacity: (100 - settings.weightRetentionPct) / 100,
+      capacityMode: settings.capacityMode,
+      baselineMonths: settings.baselineMonths,
+      thresholdMode: settings.thresholdMode,
+      thresholdValue: settings.thresholdValue,
+      minMembers: settings.minMembers,
       payPerClass: settings.payPerClass,
       superRate: settings.superRate,
       levers: settings.levers,
@@ -90,12 +94,24 @@ export default function App() {
     [settings],
   );
 
+  const vsMode = settings.capacityMode === "vs_slot_history";
+  /** [] → undefined, so the engine's `baseline_window_is_period` note fires. */
+  const orUndef = (win: ClassRow[]): ClassRow[] | undefined => (win.length ? win : undefined);
+
   // Demo data loads synchronously; live data loads on explicit button press.
   useEffect(() => {
     if (settings.dataSource === "demo") {
-      setAllocInputs([{ locationId: DEMO_LOC, locationName: "Demo studio", data: demoInput(settings.month) }]);
+      setAllocInputs([
+        {
+          locationId: DEMO_LOC,
+          locationName: "Demo studio",
+          data: demoInput(settings.month),
+          baselineClasses: vsMode ? orUndef(demoBaseline(settings.month, settings.baselineMonths)) : undefined,
+        },
+      ]);
     }
-  }, [settings.dataSource, settings.month]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.dataSource, settings.month, settings.capacityMode, settings.baselineMonths]);
 
   // Lazy, cached live staff-relationship analysis for the "Why" panel.
   const configured = Boolean(settings.connection.endpoint && settings.connection.token);
@@ -113,12 +129,20 @@ export default function App() {
   }, [settings.dataSource, configured, settings.connection.endpoint, settings.connection.token]);
 
   const allocResults = useMemo(
-    () => allocInputs.map((x) => ({ ...x, result: computeBonus({ periodLabel: settings.month, ...x.data, params }) })),
+    () =>
+      allocInputs.map((x) => ({
+        ...x,
+        result: computeBonus({ periodLabel: settings.month, ...x.data, baselineClasses: x.baselineClasses, params }),
+      })),
     [allocInputs, params, settings.month],
   );
   const roster = useMemo(() => rosterFrom(allocInputs), [allocInputs]);
   const compareEntries: CompareEntry[] = useMemo(
-    () => compareInputs.map((x) => ({ month: x.month, result: computeBonus({ periodLabel: x.month, ...x.data, params }) })),
+    () =>
+      compareInputs.map((x) => ({
+        month: x.month,
+        result: computeBonus({ periodLabel: x.month, ...x.data, baselineClasses: x.baselineClasses, params }),
+      })),
     [compareInputs, params],
   );
 
@@ -138,7 +162,14 @@ export default function App() {
     setStatus({ loading: true, error: null, note: null });
     try {
       if (settings.dataSource === "demo") {
-        setAllocInputs([{ locationId: DEMO_LOC, locationName: "Demo studio", data: demoInput(settings.month) }]);
+        setAllocInputs([
+          {
+            locationId: DEMO_LOC,
+            locationName: "Demo studio",
+            data: demoInput(settings.month),
+            baselineClasses: vsMode ? orUndef(demoBaseline(settings.month, settings.baselineMonths)) : undefined,
+          },
+        ]);
         setStatus({ loading: false, error: null, note: null });
         return;
       }
@@ -167,7 +198,16 @@ export default function App() {
         const { data } = await loadMonth(settings.connection, loc.sourceExternalId, settings.month, { forceRefresh: force });
         // In "all" mode, skip locations with no classes this month (no empty cards).
         if (data.classes.length > 0 || targets.length === 1) {
-          out.push({ locationId: loc.sourceExternalId, locationName: loc.name, data });
+          // vs-slot-history needs the trailing class window (cache-first, so
+          // re-runs and the compare view share the fetch).
+          const baselineClasses = vsMode
+            ? orUndef(
+                await loadBaselineWindow(settings.connection, loc.sourceExternalId, settings.month, settings.baselineMonths, {
+                  forceRefresh: force,
+                }),
+              )
+            : undefined;
+          out.push({ locationId: loc.sourceExternalId, locationName: loc.name, data, baselineClasses });
         }
       }
       setAllocInputs(out);
@@ -186,11 +226,24 @@ export default function App() {
     try {
       const months = monthsEndingAt(settings.month, settings.compareMonths);
       if (settings.dataSource === "demo") {
-        setCompareInputs(months.map((m) => ({ month: m, data: demoInput(m) })));
+        setCompareInputs(
+          months.map((m) => ({
+            month: m,
+            data: demoInput(m),
+            baselineClasses: vsMode ? orUndef(demoBaseline(m, settings.baselineMonths)) : undefined,
+          })),
+        );
       } else {
         if (settings.locationId === ALL || !settings.locationId) throw new Error("Pick a single location to compare months.");
         const map = await loadMonths(settings.connection, settings.locationId, months, { forceRefresh: force });
-        setCompareInputs(months.filter((m) => map.has(m)).map((m) => ({ month: m, data: map.get(m)! })));
+        const out: { month: string; data: EngineInputData; baselineClasses?: ClassRow[] }[] = [];
+        for (const m of months.filter((x) => map.has(x))) {
+          const baselineClasses = vsMode
+            ? orUndef(await loadBaselineWindow(settings.connection, settings.locationId, m, settings.baselineMonths, { forceRefresh: force }))
+            : undefined;
+          out.push({ month: m, data: map.get(m)!, baselineClasses });
+        }
+        setCompareInputs(out);
       }
       setStatus({ loading: false, error: null, note: null });
     } catch (e) {
@@ -205,8 +258,16 @@ export default function App() {
           <span className="eyebrow">Instructor Bonus Builder</span>
           <h1>Reward the teachers who grow the studio</h1>
           <p>
-            A fixed pool, split fairly on retention and how each teacher fills their slot — standardised against the
-            studio's own history. Every number is deterministic, explained, and exportable.
+            A pool split on the two things a teacher can actually move: whether members keep coming back, and how full
+            they keep the room. Both are ranked across the team, the pot is worked out in the open, and every number is
+            deterministic, explained, and exportable.{" "}
+            <a
+              href="https://github.com/kulaforbusiness/instructor-bonus-builder/blob/main/docs/HOW-IT-WORKS.md"
+              target="_blank"
+              rel="noreferrer"
+            >
+              How it works, in plain words ↗
+            </a>
           </p>
         </div>
       </header>
@@ -422,9 +483,35 @@ function SourceCard(props: {
 }
 
 function ScenarioCard({ settings, update }: { settings: Settings; update: (p: Partial<Settings>) => void }) {
+  const applyPreset = (p: StudioPreset) => {
+    if (p === "custom") {
+      update({ preset: p });
+      return;
+    }
+    update({ preset: p, capacityMode: STUDIO_PRESETS[p].capacityMode ?? "absolute_fill" });
+  };
+
   return (
     <div className="card">
       <h2>Scenario</h2>
+
+      <div className="field">
+        <label>
+          Studio preset <Help text="A starting point, not a lock — both studios start on absolute fill. Core24's high-rotation roster can also try 'vs slot history'. Selecting a preset re-applies its defaults." />
+        </label>
+        <div className="seg">
+          <button className={settings.preset === "core24" ? "active" : ""} onClick={() => applyPreset("core24")}>
+            Core24
+          </button>
+          <button className={settings.preset === "bml" ? "active" : ""} onClick={() => applyPreset("bml")}>
+            BML
+          </button>
+          <button className={settings.preset === "custom" ? "active" : ""} onClick={() => applyPreset("custom")}>
+            Custom
+          </button>
+        </div>
+      </div>
+
       <div className="field">
         <label>Bonus pool</label>
         <div className="row">
@@ -434,10 +521,145 @@ function ScenarioCard({ settings, update }: { settings: Settings; update: (p: Pa
               $
             </button>
             <button className={settings.poolMode === "percent_of_payroll" ? "active" : ""} onClick={() => update({ poolMode: "percent_of_payroll" })}>
-              % payroll
+              % of pay
             </button>
           </div>
         </div>
+        {settings.poolMode === "percent_of_payroll" && (
+          <>
+            <div className="toggle" style={{ marginTop: 8 }}>
+              <span className="label">
+                Floor <Help text="Guarantee a minimum pool in dollars, even when the percentage lands lower. Off by default. The cap always wins if the two conflict." />
+              </span>
+              <span className="row" style={{ gap: 8 }}>
+                {settings.floorEnabled && (
+                  <input
+                    className="input pool-input"
+                    type="number"
+                    min={0}
+                    value={settings.floorDollars}
+                    onChange={(e) => update({ floorDollars: Number(e.target.value) })}
+                    aria-label="Floor dollars"
+                  />
+                )}
+                <button
+                  className="switch"
+                  data-on={settings.floorEnabled}
+                  aria-pressed={settings.floorEnabled}
+                  aria-label="Floor"
+                  onClick={() => update({ floorEnabled: !settings.floorEnabled })}
+                />
+              </span>
+            </div>
+            <div className="toggle">
+              <span className="label">
+                Cap <Help text="The hard outer bound: the pool never exceeds this share of total instructor pay, whatever the percentage or floor says. On by default at 10%." />
+              </span>
+              <span className="row" style={{ gap: 8 }}>
+                {settings.capEnabled && (
+                  <input
+                    className="input pool-input"
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={settings.capPercentOfPay}
+                    onChange={(e) => update({ capPercentOfPay: Number(e.target.value) })}
+                    aria-label="Cap percent of pay"
+                  />
+                )}
+                <button
+                  className="switch"
+                  data-on={settings.capEnabled}
+                  aria-pressed={settings.capEnabled}
+                  aria-label="Cap"
+                  onClick={() => update({ capEnabled: !settings.capEnabled })}
+                />
+              </span>
+            </div>
+            <div className="muted" style={{ marginTop: 4 }}>
+              Resolved as min( max(raw, floor), cap ) — the live dollar figure shows above the allocation.
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="field">
+        <label>
+          Capacity measured as{" "}
+          <Help text="Absolute fill (default): attendance ÷ the room's own capacity — fair wherever teachers keep their slots, and tenure helps. Vs slot history: fill against that exact day-and-time's 6-month median, pooled across teachers — only fair where slots genuinely rotate. Where one teacher owns a slot they'd be their own yardstick; the app warns when that happens." />
+        </label>
+        <select
+          className="select"
+          value={settings.capacityMode}
+          onChange={(e) => update({ capacityMode: e.target.value as CapacityMode, preset: "custom" })}
+        >
+          <option value="absolute_fill">Absolute fill — how full is the room</option>
+          <option value="vs_slot_history">Vs slot history — fill against the slot's usual</option>
+        </select>
+        {settings.capacityMode === "vs_slot_history" && (
+          <div className="row" style={{ marginTop: 8, alignItems: "center", gap: 8 }}>
+            <span className="label">History window (months)</span>
+            <input
+              className="input pool-input"
+              type="number"
+              min={1}
+              max={12}
+              value={settings.baselineMonths}
+              onChange={(e) => update({ baselineMonths: Number(e.target.value) })}
+              aria-label="Baseline months"
+            />
+          </div>
+        )}
+      </div>
+
+      <div className="field">
+        <label>
+          The bar{" "}
+          <Help text="Who shares the pool. Team median: only teachers above the middle of this month's scores earn, by how far they clear it. Fixed: a bar you set (0 pays everyone with any positive score, pro-rata)." />
+        </label>
+        <div className="row">
+          <div className="seg">
+            <button
+              className={settings.thresholdMode === "cohort_median" ? "active" : ""}
+              onClick={() => update({ thresholdMode: "cohort_median" })}
+            >
+              Team median
+            </button>
+            <button
+              className={settings.thresholdMode === "fixed_value" ? "active" : ""}
+              onClick={() => update({ thresholdMode: "fixed_value" })}
+            >
+              Fixed
+            </button>
+          </div>
+          {settings.thresholdMode === "fixed_value" && (
+            <input
+              className="input pool-input"
+              type="number"
+              min={0}
+              max={1}
+              step={0.05}
+              value={settings.thresholdValue}
+              onChange={(e) => update({ thresholdValue: Number(e.target.value) })}
+              aria-label="Fixed bar"
+            />
+          )}
+        </div>
+      </div>
+
+      <div className="field">
+        <label>
+          Member floor — {settings.minMembers} members{" "}
+          <Help text="Below this many distinct members in the month, a teacher's retention is noise (one no-show swings it). The Member floor lever decides whether they're excluded from the pool or just flagged." />
+        </label>
+        <input
+          type="range"
+          min={5}
+          max={30}
+          step={1}
+          value={settings.minMembers}
+          onChange={(e) => update({ minMembers: Number(e.target.value) })}
+        />
       </div>
 
       <div className="field">

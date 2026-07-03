@@ -26,7 +26,7 @@ function aggregate(entries: CompareEntry[]): InstructorAgg[] {
         agg = { id: r.instructorStaffId, name: r.instructorName, byMonth: {}, monthsPresent: 0, monthsEarned: 0, total: 0, totalBasePay: 0 };
         map.set(r.instructorStaffId, agg);
       }
-      agg.byMonth[month] = { bonus: r.bonusDollars, above: r.aboveBaseline, present: true };
+      agg.byMonth[month] = { bonus: r.bonusDollars, above: r.aboveThreshold, present: true };
       agg.monthsPresent += 1;
       if (r.bonusDollars > 0) agg.monthsEarned += 1;
       agg.total += r.bonusDollars;

@@ -1,148 +1,114 @@
-// Per-slot baselines computed from the studio's OWN history (the fairness
-// control). Three tiers with a fallback ladder so thin slots stay stable:
-//   Tier 1 exact slot  → Tier 2 day-type × hour-band → Tier 3 studio mean.
+// Per-slot fill baselines for the OPTIONAL "vs slot history" capacity mode.
 //
-// "Standardise on the actual draw for that exact day and time" — the method from
-// the Gen-2 article. baselineCapacity = mean fill rate; baselineAttended = mean
-// headcount (for the absolute "draw above slot"); baselineRetention = the
-// business-level return share for members whose P class fell in that slot.
+// Baseline(slot) = MEDIAN fill for that exact day+time over the trailing
+// window, pooled across every instructor who taught it. A slot thinner than
+// `minObs` observations falls back to the studio-wide median — visibly, via
+// the "studio_median" tier (excluding thin-slot classes instead would silently
+// reshape an instructor's class mix toward their long-running slots).
+//
+// vs-history is only fair where slots genuinely rotate between instructors.
+// Where one instructor owns a slot they become their own baseline and score
+// ~1.0 regardless of performance — so each slot carries an ownership
+// diagnostic the engine and UI surface as a warning.
 
-import type { ClassRow, AttendanceRow, EngineParams, BaselineTier } from "./types.js";
-import { exactSlotKey, bandSlotKey } from "./timeslot.js";
+import type { ClassRow, BaselineTier, SlotDiagnostic } from "./types.js";
+import { slotKey, slotLabel } from "./timeslot.js";
+
+/** One instructor supplying at least this share of a usable slot's history
+ *  makes the slot "owned" — deliberately a constant, not a param, so the
+ *  diagnostic cannot be tuned into silence. */
+export const SLOT_OWNERSHIP_SHARE = 0.8;
+
+/** Median of xs (ascending sort; even count → mean of the two middles). NaN when empty. */
+export function median(xs: number[]): number {
+  if (!xs.length) return NaN;
+  const s = [...xs].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+}
+
+export interface ResolvedFillBaseline {
+  /** Median fill for the resolved tier. */
+  fill: number;
+  /** Median attended headcount for the resolved tier (drives "draw above slot"). */
+  headcount: number;
+  tier: BaselineTier;
+}
+
+export interface FillBaselines {
+  /** null only when the window has no capacity>0 classes at all. */
+  resolve(c: ClassRow): ResolvedFillBaseline | null;
+  studioMedianFill: number;
+  studioMedianHeadcount: number;
+  /** One diagnostic per observed slot, sorted by key for stable output. */
+  slots: SlotDiagnostic[];
+}
 
 interface Bucket {
-  capRates: number[]; // fill rates (capacity>0 classes)
-  attCounts: number[]; // attended headcounts (all classes)
-  retPop: Set<string>; // distinct members who attended a class in this bucket (P)
-  retReturned: Set<string>; // of those, who returned in P+1
+  weekday: number;
+  hour: number;
+  fills: number[];
+  headcounts: number[];
+  /** instructorStaffId → observation count (for the ownership diagnostic). */
+  byInstructor: Map<string, number>;
+  names: Map<string, string>;
 }
 
-function emptyBucket(): Bucket {
-  return { capRates: [], attCounts: [], retPop: new Set(), retReturned: new Set() };
-}
+/** Build the slot-median lookup from the baseline-window classes. */
+export function buildFillBaselines(baselineClasses: ClassRow[], minObs: number): FillBaselines {
+  const buckets = new Map<string, Bucket>();
+  const studioFills: number[] = [];
+  const studioHeads: number[] = [];
 
-export interface ResolvedBaseline {
-  capacity: number; // mean fill rate for the resolved slot
-  attended: number; // mean headcount for the resolved slot
-  retention: number; // return share for the resolved slot
-  capacityTier: BaselineTier;
-  retentionTier: BaselineTier;
-}
-
-export interface Baselines {
-  resolve(c: ClassRow): ResolvedBaseline;
-  studioCapacity: number;
-  studioAttended: number;
-  studioRetention: number;
-}
-
-const mean = (xs: number[]): number => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN);
-
-/**
- * Build the baseline lookup from the baseline-window classes/attendance and the
- * set of members who returned in P+1.
- */
-export function buildBaselines(
-  baselineClasses: ClassRow[],
-  baselineAttendance: AttendanceRow[],
-  returnedSet: ReadonlySet<string>,
-  params: EngineParams,
-): Baselines {
-  const classById = new Map<string, ClassRow>();
-  for (const c of baselineClasses) classById.set(c.classSessionId, c);
-
-  const tier1 = new Map<string, Bucket>();
-  const tier2 = new Map<string, Bucket>();
-  const studio = emptyBucket();
-
-  const get = (m: Map<string, Bucket>, k: string): Bucket => {
-    let b = m.get(k);
-    if (!b) {
-      b = emptyBucket();
-      m.set(k, b);
-    }
-    return b;
-  };
-
-  // Capacity + headcount aggregates (class-based).
   for (const c of baselineClasses) {
-    const k1 = exactSlotKey(c);
-    const k2 = bandSlotKey(c, params.timeslot);
-    const b1 = get(tier1, k1);
-    const b2 = get(tier2, k2);
-    b1.attCounts.push(c.attendedCount);
-    b2.attCounts.push(c.attendedCount);
-    studio.attCounts.push(c.attendedCount);
-    if (c.capacity && c.capacity > 0) {
-      const rate = c.attendedCount / c.capacity;
-      b1.capRates.push(rate);
-      b2.capRates.push(rate);
-      studio.capRates.push(rate);
+    if (!c.capacity || c.capacity <= 0) continue; // no capacity → no fill observation
+    const key = slotKey(c);
+    let b = buckets.get(key);
+    if (!b) {
+      b = { weekday: c.weekday, hour: c.hour, fills: [], headcounts: [], byInstructor: new Map(), names: new Map() };
+      buckets.set(key, b);
     }
+    b.fills.push(c.attendedCount / c.capacity);
+    b.headcounts.push(c.attendedCount);
+    b.byInstructor.set(c.instructorStaffId, (b.byInstructor.get(c.instructorStaffId) ?? 0) + 1);
+    b.names.set(c.instructorStaffId, c.instructorName);
+    studioFills.push(c.attendedCount / c.capacity);
+    studioHeads.push(c.attendedCount);
   }
 
-  // Retention aggregates (member-based): a member is attributed to the bucket(s)
-  // of the class(es) they attended in P.
-  for (const a of baselineAttendance) {
-    const c = classById.get(a.classSessionId);
-    if (!c) continue;
-    const returned = returnedSet.has(a.memberId);
-    for (const [m, k] of [
-      [tier1, exactSlotKey(c)] as const,
-      [tier2, bandSlotKey(c, params.timeslot)] as const,
-    ]) {
-      const b = get(m, k);
-      b.retPop.add(a.memberId);
-      if (returned) b.retReturned.add(a.memberId);
-    }
-    studio.retPop.add(a.memberId);
-    if (returned) studio.retReturned.add(a.memberId);
-  }
+  const studioMedianFill = median(studioFills);
+  const studioMedianHeadcount = median(studioHeads);
 
-  const studioCapacity = mean(studio.capRates);
-  const studioAttended = mean(studio.attCounts);
-  const studioRetention = studio.retPop.size > 0 ? studio.retReturned.size / studio.retPop.size : NaN;
+  const resolvedByKey = new Map<string, ResolvedFillBaseline>();
+  const slots: SlotDiagnostic[] = [...buckets.entries()]
+    .map(([key, b]) => {
+      // Dominant instructor: most observations; ties break by id for determinism.
+      const ranked = [...b.byInstructor.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+      const [domId, domCount] = ranked[0] ?? [null, 0];
+      const usable = b.fills.length >= minObs;
+      if (usable) {
+        resolvedByKey.set(key, { fill: median(b.fills), headcount: median(b.headcounts), tier: "exact_slot" });
+      }
+      return {
+        slotKey: key,
+        slotLabel: slotLabel(b.weekday, b.hour),
+        observations: b.fills.length,
+        medianFill: median(b.fills),
+        dominantInstructorId: domId,
+        dominantInstructorName: domId === null ? null : (b.names.get(domId) ?? null),
+        dominantShare: b.fills.length ? domCount / b.fills.length : 0,
+        // Only a slot that will actually self-baseline (≥ minObs) can be "owned".
+        owned: usable && b.fills.length > 0 && domCount / b.fills.length >= SLOT_OWNERSHIP_SHARE,
+      };
+    })
+    .sort((a, b) => a.slotKey.localeCompare(b.slotKey));
 
-  const minObs = params.minBaselineObs;
-
-  const resolve = (c: ClassRow): ResolvedBaseline => {
-    const b1 = tier1.get(exactSlotKey(c));
-    const b2 = tier2.get(bandSlotKey(c, params.timeslot));
-
-    // Capacity / attended tier by class-count observations.
-    let capacity: number;
-    let attended: number;
-    let capacityTier: BaselineTier;
-    if (b1 && b1.capRates.length >= minObs) {
-      capacity = mean(b1.capRates);
-      attended = mean(b1.attCounts);
-      capacityTier = "exact_slot";
-    } else if (b2 && b2.capRates.length >= minObs) {
-      capacity = mean(b2.capRates);
-      attended = mean(b2.attCounts);
-      capacityTier = "slot_band";
-    } else {
-      capacity = studioCapacity;
-      attended = studioAttended;
-      capacityTier = "studio_mean";
-    }
-
-    // Retention tier by member-count observations.
-    let retention: number;
-    let retentionTier: BaselineTier;
-    if (b1 && b1.retPop.size >= minObs) {
-      retention = b1.retReturned.size / b1.retPop.size;
-      retentionTier = "exact_slot";
-    } else if (b2 && b2.retPop.size >= minObs) {
-      retention = b2.retReturned.size / b2.retPop.size;
-      retentionTier = "slot_band";
-    } else {
-      retention = studioRetention;
-      retentionTier = "studio_mean";
-    }
-
-    return { capacity, attended, retention, capacityTier, retentionTier };
+  const resolve = (c: ClassRow): ResolvedFillBaseline | null => {
+    const exact = resolvedByKey.get(slotKey(c));
+    if (exact) return exact;
+    if (Number.isNaN(studioMedianFill)) return null;
+    return { fill: studioMedianFill, headcount: studioMedianHeadcount, tier: "studio_median" };
   };
 
-  return { resolve, studioCapacity, studioAttended, studioRetention };
+  return { resolve, studioMedianFill, studioMedianHeadcount, slots };
 }

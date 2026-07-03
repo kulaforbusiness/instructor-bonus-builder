@@ -1,47 +1,28 @@
 import { describe, it, expect } from "vitest";
-import { dayType, hourBand, exactSlotKey, bandSlotKey, DEFAULT_TIMESLOT_CONFIG } from "../src/timeslot.js";
-import type { ClassRow } from "../src/types.js";
+import { slotKey, slotLabel } from "../src/timeslot.js";
 
-const cfg = DEFAULT_TIMESLOT_CONFIG;
-
-const cls = (over: Partial<ClassRow>): ClassRow => ({
-  classSessionId: "c",
-  instructorStaffId: "i",
-  instructorName: "I",
-  locationId: "loc",
-  weekday: 3,
-  hour: 6,
-  capacity: 10,
-  attendedCount: 5,
-  ...over,
-});
-
-describe("timeslot bucketing", () => {
-  it("maps hours into the declared 2-hour bands", () => {
-    expect(hourBand(0, cfg)).toBe("00-06");
-    expect(hourBand(5, cfg)).toBe("00-06");
-    expect(hourBand(6, cfg)).toBe("06-08");
-    expect(hourBand(7, cfg)).toBe("06-08");
-    expect(hourBand(12, cfg)).toBe("12-16");
-    expect(hourBand(19, cfg)).toBe("18-20");
-    expect(hourBand(23, cfg)).toBe("20-24");
+describe("slot identity (day + time, never pooled across days)", () => {
+  it("keys a slot by weekday and hour only", () => {
+    expect(slotKey({ weekday: 1, hour: 6 })).toBe("1|6");
+    expect(slotKey({ weekday: 5, hour: 6 })).toBe("5|6");
   });
 
-  it("classifies weekend vs weekday", () => {
-    expect(dayType(0, cfg)).toBe("weekend"); // Sunday
-    expect(dayType(6, cfg)).toBe("weekend"); // Saturday
-    expect(dayType(1, cfg)).toBe("weekday");
-    expect(dayType(5, cfg)).toBe("weekday");
+  it("Mon 06:00 is distinct from Fri 06:00 and from Mon 18:00", () => {
+    expect(slotKey({ weekday: 1, hour: 6 })).not.toBe(slotKey({ weekday: 5, hour: 6 }));
+    expect(slotKey({ weekday: 1, hour: 6 })).not.toBe(slotKey({ weekday: 1, hour: 18 }));
   });
 
-  it("builds an exact-slot key from template/day/hour", () => {
-    expect(exactSlotKey(cls({ classTemplateId: "spin-a", weekday: 3, hour: 6 }))).toBe("spin-a|3|6");
-    // falls back to className when no template id
-    expect(exactSlotKey(cls({ classTemplateId: null, className: "Spin", weekday: 1, hour: 18 }))).toBe("Spin|1|18");
+  it("ignores the class template — the slot is the day and time, not the class", () => {
+    // Two different class types in the same slot share a key.
+    const spin = { weekday: 3, hour: 6, classTemplateId: "spin" };
+    const yoga = { weekday: 3, hour: 6, classTemplateId: "yoga" };
+    expect(slotKey(spin)).toBe(slotKey(yoga));
   });
 
-  it("builds a band key from day-type and hour-band", () => {
-    expect(bandSlotKey(cls({ weekday: 3, hour: 6 }), cfg)).toBe("weekday|06-08");
-    expect(bandSlotKey(cls({ weekday: 6, hour: 19 }), cfg)).toBe("weekend|18-20");
+  it("labels slots for humans", () => {
+    expect(slotLabel(1, 6)).toBe("Mon 06:00");
+    expect(slotLabel(5, 6)).toBe("Fri 06:00");
+    expect(slotLabel(0, 9)).toBe("Sun 09:00");
+    expect(slotLabel(6, 18)).toBe("Sat 18:00");
   });
 });

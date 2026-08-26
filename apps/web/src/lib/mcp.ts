@@ -26,7 +26,16 @@ async function callTool(config: McpConfig, id: number, name: string, args: Recor
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(config.endpoint, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `Bearer ${config.token}` },
+      headers: {
+        "Content-Type": "application/json",
+        // kula-intelligence's streamable HTTP handler (official MCP go-sdk)
+        // rejects any POST whose Accept lacks EITHER media type with
+        // HTTP 400 "Accept must contain both ...". The server still answers
+        // a single JSON body (JSONResponse mode) — the SSE type here only
+        // declares protocol support.
+        Accept: "application/json, text/event-stream",
+        Authorization: `Bearer ${config.token}`,
+      },
       body,
     });
     if ((res.status === 429 || res.status === 503) && attempt < MAX_RETRIES) {
@@ -44,8 +53,10 @@ async function callTool(config: McpConfig, id: number, name: string, args: Recor
 
 export function createMcpExecuteQuery(config: McpConfig): ExecuteQuery {
   let id = 0;
-  // kula-intelligence's execute_query expects the SQL under `sql`.
-  return async (sql: string) => extractRows(await callTool(config, ++id, "execute_query", { sql }));
+  // kula-intelligence's execute_query expects the SQL under `sql`; `max_rows`
+  // lifts the default 500-row cap (server maximum 10000).
+  return async (sql: string, maxRows?: number) =>
+    extractRows(await callTool(config, ++id, "execute_query", maxRows ? { sql, max_rows: maxRows } : { sql }));
 }
 
 /** Call any MCP tool and get its parsed result object (content text → JSON). */

@@ -23,6 +23,11 @@ type Range struct {
 // ClassesSQL — delivered (non-cancelled) classes in the period, with instructor
 // and the local weekday/hour. attendedCount is derived from AttendanceSQL, not
 // from spots_booked.
+//
+// Timezone: people.location.timezone is only filled by some sources (Mindbody
+// leaves it NULL), and `AT TIME ZONE NULL` nulls weekday/hour. Kula's
+// provisioner sets each org database's session TimeZone to the studio's IANA
+// zone, so current_setting('TimeZone') is the fallback when the column is NULL.
 func ClassesSQL(r Range) string {
 	return fmt.Sprintf(`SELECT cs.source_external_id AS class_session_id,
        cs.instructor_staff_id,
@@ -31,8 +36,8 @@ func ClassesSQL(r Range) string {
        cs.class_template_id,
        cs.class_name,
        cs.capacity,
-       EXTRACT(DOW  FROM (cs.starts_at AT TIME ZONE loc.timezone))::int AS weekday,
-       EXTRACT(HOUR FROM (cs.starts_at AT TIME ZONE loc.timezone))::int AS hour
+       EXTRACT(DOW  FROM (cs.starts_at AT TIME ZONE COALESCE(loc.timezone, current_setting('TimeZone'))))::int AS weekday,
+       EXTRACT(HOUR FROM (cs.starts_at AT TIME ZONE COALESCE(loc.timezone, current_setting('TimeZone'))))::int AS hour
 FROM bookings.class_session_guarded cs
 JOIN people.location loc ON loc.source_external_id = cs.location_id AND loc.source = cs.source
 LEFT JOIN people.staff st ON st.source_external_id = cs.instructor_staff_id AND st.source = cs.source
@@ -42,10 +47,11 @@ WHERE cs.location_id = %s
   AND cs.instructor_staff_id IS NOT NULL`, SQLLiteral(r.LocationID), SQLLiteral(r.Start), SQLLiteral(r.EndExclusive))
 }
 
-// NOTE: execute_query hard-caps every call at 500 rows. The Compute port must
-// page these queries with `ORDER BY <unique key> LIMIT 500 OFFSET k` until a
-// short page (see the TS adapter's fetchAllPaged) — a single call silently
-// truncates busy studios.
+// NOTE: execute_query returns at most 500 rows by default; its max_rows
+// argument lifts that up to 10000. The Compute port must page these queries
+// with `ORDER BY <unique key> LIMIT n OFFSET k` (n matching the max_rows it
+// passes) until a short page (see the TS adapter's fetchAllPaged) — a single
+// call silently truncates busy studios.
 
 // AttendanceSQL — per-member "attended" rows in the period.
 func AttendanceSQL(r Range) string {

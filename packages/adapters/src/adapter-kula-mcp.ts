@@ -8,8 +8,9 @@ import type { BonusDataAdapter, FetchInputsOptions, FetchClassesOptions, EngineI
 import { classesSql, attendanceSql, returnedSql, locationsSql } from "./sql.js";
 import type { SqlRange } from "./sql.js";
 
-/** Runs a read-only SELECT/WITH and returns rows as plain objects. */
-export type ExecuteQuery = (sql: string) => Promise<Record<string, unknown>[]>;
+/** Runs a read-only SELECT/WITH and returns rows as plain objects. maxRows,
+ *  when given, lifts execute_query's default 500-row cap (server max 10000). */
+export type ExecuteQuery = (sql: string, maxRows?: number) => Promise<Record<string, unknown>[]>;
 
 export interface LocationRow {
   source: string;
@@ -39,10 +40,12 @@ interface RawClass {
   hour: number;
 }
 
-// Kula's execute_query hard-caps every call at 500 rows (no argument lifts it),
-// so studios with more classes/attendances than that must be paged via OFFSET.
-// orderBy must be a stable, unique key so pages neither overlap nor skip.
-const PAGE_SIZE = 500;
+// Kula's execute_query caps a call at 500 rows by default; the `max_rows`
+// argument lifts that up to 10000, so page in bigger bites to keep the call
+// count (and rate-limit pressure) down. A short page is the only end-of-data
+// signal, so max_rows passed per call must equal PAGE_SIZE, and orderBy must
+// be a stable, unique key so pages neither overlap nor skip.
+const PAGE_SIZE = 2000;
 
 async function fetchAllPaged(
   executeQuery: ExecuteQuery,
@@ -51,7 +54,7 @@ async function fetchAllPaged(
 ): Promise<Record<string, unknown>[]> {
   const all: Record<string, unknown>[] = [];
   for (let offset = 0; ; offset += PAGE_SIZE) {
-    const page = await executeQuery(`${baseSql}\nORDER BY ${orderBy}\nLIMIT ${PAGE_SIZE} OFFSET ${offset}`);
+    const page = await executeQuery(`${baseSql}\nORDER BY ${orderBy}\nLIMIT ${PAGE_SIZE} OFFSET ${offset}`, PAGE_SIZE);
     all.push(...page);
     if (page.length < PAGE_SIZE) break;
   }

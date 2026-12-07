@@ -126,8 +126,9 @@ never call those systems directly. In the app:
 
 1. Switch the data source to **Live (Kula)**.
 2. **Get your endpoint + token from the Kula console.** In **kula-org-admin** open
-   **Settings → Integrations → MCP Tokens** and create a token — pick a scope
-   (`operations` or `admin` is right for this app; avoid `full` unless you need raw PII).
+   **Tokens → Mint a token → Connect a technical client** and create a token. Pick a scope
+   (`operations` or `admin` is right for this app; both show names and contact details.
+   Avoid `full`, which adds raw-record access and compliance export).
    The console shows the **token** and the exact **endpoint URL** to use — e.g.
    `https://mcp.kula.digital/mcp` (or your region's, such as `https://au-mcp.kula.digital/mcp`).
    Treat the token like a database password.
